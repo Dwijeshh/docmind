@@ -46,3 +46,21 @@ Record new decisions with the date, reason, alternatives, and consequences. Revi
 - **Decision:** Replace the MIT grant with an explicit all-rights-reserved notice that grants no license for current project content.
 - **Reason:** The owner does not want to permit others to use, modify, or redistribute the project.
 - **Consequence:** The public repository remains viewable and forkable under GitHub's terms. The earlier MIT-licensed commit remains in Git history; this change does not erase rights already granted for that version.
+
+## 2026-11-30 — M1 local ingestion boundary
+
+- **Decision:** Use a local-only unauthenticated API for M1, with a database-backed polling worker and persistent upload volume. Reserve permission tables now, then enforce access in M3.
+- **Reason:** M1 can run and be tested independently while the auth design is completed in M3.
+- **Consequence:** Only synthetic documents should be used until query-level permissions are implemented. API and database ports bind to localhost in Compose.
+
+## 2026-11-30 — Fixed 384-dimensional BGE index
+
+- **Decision:** Start with BAAI/bge-small-en-v1.5 and 384-dimensional pgvector columns, HNSW indexes, and model identifiers on every vector. Keep embedding behind an interface.
+- **Reason:** A fixed dimension makes the first schema and index straightforward and matches the selected model.
+- **Consequence:** Switching to a model with another dimension requires a migration and full reindex.
+
+## 2026-11-30 — Document summary reduction
+
+- **Decision:** Summarize long documents in several passes through the configured LLM provider, then embed the final 3–5 sentence summary in a separate table.
+- **Reason:** A single prompt cannot reliably include all text from a large document.
+- **Consequence:** Very long documents require more local inference time or paid API calls if Claude is explicitly selected; reduction can lose details and will be evaluated later.
