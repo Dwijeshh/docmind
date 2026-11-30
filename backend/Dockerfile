@@ -11,7 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY pyproject.toml ./
 COPY docmind ./docmind
 RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu && \
-    pip install --no-cache-dir .
+    pip install --no-cache-dir '.[ml]'
 
 RUN useradd --create-home docmind && \
     mkdir -p /data/uploads /home/docmind/.cache && \

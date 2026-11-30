@@ -3,6 +3,7 @@
 from contextlib import asynccontextmanager
 from datetime import date, datetime
 from pathlib import PurePosixPath
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -77,7 +78,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ok"}
 
     @app.post("/upload", response_model=DocumentOut, status_code=202)
-    def upload(file: UploadFile = File(...), document_date: date | None = Form(None)):
+    def upload(file: Annotated[UploadFile, File()],
+               document_date: Annotated[date | None, Form()] = None):
         filename = _safe_filename(file.filename)
         file_type = filename.rsplit(".", 1)[-1].lower()
         if file_type not in {"pdf", "docx", "txt"}:
