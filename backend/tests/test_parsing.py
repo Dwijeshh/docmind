@@ -25,12 +25,30 @@ def test_docx_uses_paragraph_locator_not_made_up_page():
     assert "paragraph" in parsed.blocks[0].locator
 
 
+def test_docx_extracts_tables_in_document_order():
+    document = Document()
+    document.add_heading("Benefits", level=1)
+    table = document.add_table(rows=1, cols=2)
+    table.cell(0, 0).text = "Annual leave"
+    table.cell(0, 1).text = "20 days"
+    document.add_paragraph("Requests need approval.")
+    data = BytesIO()
+    document.save(data)
+    parsed = parse_document(data.getvalue(), "docx")
+    assert "Annual leave | 20 days" in parsed.blocks[1].text
+    assert parsed.blocks[1].locator == "table 1 row 1"
+    assert parsed.blocks[2].text == "Requests need approval."
+
+
 def test_pdf_retains_real_page_number():
     document = pymupdf.open()
-    document.new_page().insert_text((72, 72), "Synthetic policy text for page one")
+    first = document.new_page()
+    first.insert_text((72, 72), "LEAVE POLICY")
+    first.insert_text((72, 92), "Synthetic policy text for page one")
     document.new_page().insert_text((72, 72), "Synthetic policy text for page two")
     parsed = parse_document(document.tobytes(), "pdf", ocr_min_chars=1)
     assert {block.page_number for block in parsed.blocks} == {1, 2}
+    assert all(block.section == "LEAVE POLICY" for block in parsed.blocks)
 
 
 def test_scanned_pdf_uses_ocr():

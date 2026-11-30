@@ -76,8 +76,8 @@ jobs:
         run: docker compose up -d --build postgres api frontend
       - name: Check container health
         run: |
-          curl --fail --retry 30 --retry-delay 5 --retry-connrefused http://localhost:8000/health
-          curl --fail --retry 20 --retry-delay 3 --retry-connrefused http://localhost:3000/
+          curl --fail --retry 30 --retry-delay 5 --retry-all-errors http://localhost:8000/health
+          curl --fail --retry 20 --retry-delay 3 --retry-all-errors http://localhost:3000/
       - name: Show container logs on failure
         if: failure()
         run: docker compose logs --tail=100
