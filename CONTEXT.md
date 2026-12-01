@@ -15,10 +15,11 @@ DocMind source, local runtime configuration, and project documentation.
 - [`samples/CONTEXT.md`](samples/CONTEXT.md): synthetic examples.
 - [`scripts/CONTEXT.md`](scripts/CONTEXT.md): repository checks.
 ## Key decisions and conventions
-M1 ingestion is merged. M2 retrieval and grounded generation are under verification on `m2-retrieval`; M3 UI/auth and M4 evaluation/deployment remain planned. The repository grants no general license; use synthetic data only. Default local generation is Ollama.
+M1 ingestion is merged. M2 retrieval and grounded generation are complete on `m2-retrieval` and awaiting review; M3 UI/auth and M4 evaluation/deployment remain planned. The repository grants no general license; use synthetic data only. Default local generation is Ollama.
 ## Dependencies
 Compose builds `backend/` and `frontend/`; CI and agent checks use `.github/` and `scripts/`.
 ## Change log
+- 2026-12-01 | m2-retrieval | Marked M2 complete after CI and recorded verification limits | README.md
 - 2026-12-01 | m2-retrieval | Documented retrieval defaults and SSE ask flow | README.md, .env.example
 - 2026-12-01 | main/phase2 | Added per-directory context index and milestone status | CONTEXT.md
 - 2026-12-01 | main/phase1 | Added shared agent instructions and context convention | AGENTS.md, CLAUDE.md, CONTRIBUTING.md
