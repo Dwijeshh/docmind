@@ -24,6 +24,14 @@ Document summaries are separate from chunks because broad questions often requir
 
 ## Search and ranking
 
+### M2 implementation boundary
+
+The M2 branch adds a retrieval pipeline with switches from environment defaults or per-request overrides. Summary vectors pick document candidates, with an all-document fallback if the candidate set returns no chunks. Each search SQL statement includes a server-supplied allowed-document predicate before ranking. M2's default hook allows all ready documents; it is not authentication. Vector cosine and full-text ranks merge through reciprocal rank fusion, then a per-document cap, a bounded date boost, and an optional cross-encoder select up to six passages. File-metadata dates get half the boost of explicit upload dates; missing dates receive none. This ranking never establishes which conflicting policy is authoritative.
+
+The `/ask` endpoint emits Server-Sent Events. It may send a source event and answer chunks only after a full model response has been checked for valid source IDs. This buffers generation and increases time to first answer text but prevents unvalidated citations from leaking into the stream. Source events include the exact retrieved passage as highlighted text. The answer prompt requests both sides of a conflict with dates; semantic agreement between prose and cited text is not yet machine-verified.
+
+M2's not-found gate accepts a passage with cosine similarity at least 0.45, or a full-text hit. The threshold is configurable and should be tuned against M4 labeled questions. An unsupported, uncited, or invalidly cited model response is replaced by the consistent not-found string. This is a retrieval heuristic plus citation-format validation, not a full faithfulness guarantee.
+
 Use a swappable `Embedder` contract. BGE-small is the default candidate, but vector dimension and normalization depend on the exact model selected. Do not mix embeddings from different models in one search or HNSW index. Store model name per vector and plan a reindex when the model changes. HNSW accelerates approximate nearest-neighbor search on both chunks and summaries. PostgreSQL `tsvector` supports lexical matching of names, policy terms, and exact wording.
 
 Optional query expansion produces 3–5 searches. Summary ranking identifies likely documents, then hybrid chunk retrieval merges vector and full-text results with reciprocal rank fusion (RRF). Keep roughly 20–30 candidates before diversity and reranking. A per-document cap is the first diversity strategy because it is simple to inspect; MMR can be evaluated later. Recency is a bounded ranking boost, not a filter or an authority rule. A cross-encoder selects roughly 5–8 passages for the prompt. Every switch is recorded in evaluation output, including model versions and retrieval parameters.
