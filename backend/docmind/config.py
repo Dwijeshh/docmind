@@ -5,6 +5,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
+def _enabled(name: str, default: bool = True) -> bool:
+    value = os.getenv(name, str(default)).lower()
+    if value not in {"true", "false", "1", "0"}:
+        raise ValueError(f"{name} must be true or false")
+    return value in {"true", "1"}
+
+
 @dataclass(frozen=True)
 class Settings:
     database_url: str
@@ -22,6 +29,14 @@ class Settings:
     ocr_language: str
     ocr_min_chars: int
     worker_poll_seconds: float
+    query_expansion_enabled: bool
+    summary_search_enabled: bool
+    hybrid_search_enabled: bool
+    diversity_enabled: bool
+    recency_boost_enabled: bool
+    reranking_enabled: bool
+    minimum_evidence_similarity: float
+    reranker_model: str
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -43,6 +58,14 @@ class Settings:
             ocr_language=os.getenv("OCR_LANGUAGE", "eng"),
             ocr_min_chars=int(os.getenv("OCR_MIN_CHARS", "40")),
             worker_poll_seconds=float(os.getenv("WORKER_POLL_SECONDS", "2")),
+            query_expansion_enabled=_enabled("QUERY_EXPANSION_ENABLED"),
+            summary_search_enabled=_enabled("SUMMARY_SEARCH_ENABLED"),
+            hybrid_search_enabled=_enabled("HYBRID_SEARCH_ENABLED"),
+            diversity_enabled=_enabled("DIVERSITY_ENABLED"),
+            recency_boost_enabled=_enabled("RECENCY_BOOST_ENABLED"),
+            reranking_enabled=_enabled("RERANKING_ENABLED"),
+            minimum_evidence_similarity=float(os.getenv("MIN_EVIDENCE_SIMILARITY", "0.45")),
+            reranker_model=os.getenv("RERANKER_MODEL", "cross-encoder/ms-marco-MiniLM-L6-v2"),
         )
         if not 300 <= settings.chunk_tokens <= 500:
             raise ValueError("CHUNK_TOKENS must be between 300 and 500")
@@ -56,4 +79,6 @@ class Settings:
             raise ValueError("Upload size and poll interval must be positive")
         if settings.llm_provider not in {"ollama", "claude"}:
             raise ValueError("LLM_PROVIDER must be ollama or claude")
+        if not 0 <= settings.minimum_evidence_similarity <= 1:
+            raise ValueError("MIN_EVIDENCE_SIMILARITY must be between 0 and 1")
         return settings

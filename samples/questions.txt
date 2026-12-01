@@ -1,0 +1,4 @@
+# Synthetic demo questions (not an evidence document)
+
+Conflict: How many days of annual leave do employees receive in the 2024 and 2025 policies?
+No answer: What is the organization's submarine maintenance schedule?
