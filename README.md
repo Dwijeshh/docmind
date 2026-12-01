@@ -4,7 +4,7 @@ DocMind is a document question-answering assistant designed for collections of 2
 
 Retrieval-augmented generation (RAG) can fail as collections grow: relevant passages get buried, broad questions need evidence from several documents, newer and older documents may conflict, and a global index can expose another user's material. DocMind makes those failure cases explicit in its retrieval design and evaluation.
 
-> **Status:** M1 ingestion is merged. M2 retrieval and grounded generation are being implemented on the `m2-retrieval` branch. Authentication, the chat UI, and evaluation remain planned; no evaluation results are claimed yet.
+> **Status:** M1 ingestion is merged. M2 retrieval and grounded generation are complete on the `m2-retrieval` branch and awaiting review. Authentication, the chat UI, and evaluation remain planned; no evaluation results are claimed yet.
 
 ## Planned features
 
@@ -192,7 +192,7 @@ docmind/
 ## Roadmap
 
 - [x] **M1:** Ingestion, summaries, embeddings, pgvector, Docker Compose; independently runnable with tests.
-- [ ] **M2:** Configurable retrieval and grounded generation with citations; independently runnable with tests.
+- [x] **M2:** Configurable retrieval and grounded generation with citations; independently runnable with tests.
 - [ ] **M3:** Chat UI, auth, and query-level permissions; independently runnable with tests.
 - [ ] **M4:** Evaluation harness, tuning, and AWS deployment guide; independently runnable with tests.
 
@@ -202,9 +202,13 @@ Each milestone will use one branch and one pull request, update these checkboxes
 
 The M1 branch implements upload and status endpoints, a database-backed ingestion worker, PDF/DOCX/TXT parsing with scanned-PDF OCR, heading-aware chunks, content-hash deduplication, 3–5 sentence summaries, embeddings, and separate pgvector HNSW indexes for chunks and summaries. CI passed 11 backend tests (including PostgreSQL indexing and OCR), lint, frontend typecheck/build, Compose validation, and a container smoke check of the API and frontend. The PostgreSQL integration test uses injected model doubles; a full run with downloaded embedding and Ollama models remains a local manual check. A fixed 384-dimensional vector schema keeps this first index simple but requires a migration and reindex for another embedding dimension. The M1 API is local-only and unauthenticated, so use synthetic documents until M3 access control is implemented.
 
+### M2 verification and tradeoffs
+
+GitHub Actions passed 23 backend tests, Ruff, the Python context check, frontend typecheck/build, Compose validation, and an API/frontend container smoke check. M2 tests use PostgreSQL with pgvector and injected model doubles to check stage switches, SQL filtering, RRF, diversification, recency, not-found behavior, citations, and the `/ask` SSE response. Real BGE, CrossEncoder, and Ollama inference remains a manual local check. Generation is buffered before answer events so source IDs can be validated. The evidence threshold and citation-format check cannot establish semantic faithfulness; M4 will measure that. M2 uses an allow-all server-side document hook until M3 authentication is implemented.
+
 ## Getting started
 
-The M1 branch provides a local ingestion stack. It needs Docker Compose. Compose starts [Ollama](https://docs.ollama.com/) in a local container; the backend image includes Tesseract. The first model download and image build can take time.
+The project provides a local ingestion and question-answering stack. It needs Docker Compose. Compose starts [Ollama](https://docs.ollama.com/) in a local container; the backend image includes Tesseract. The first model download and image build can take time.
 
 1. Copy `.env.example` to `.env`. The default `LLM_PROVIDER=ollama` uses no paid API. Do not configure Claude unless you intend to use a paid API.
 2. Run `docker compose up --build -d`, then `docker compose exec ollama ollama pull llama3.2`. The API binds to `http://localhost:8000`, the frontend placeholder to `http://localhost:3000`, and PostgreSQL and Ollama to localhost ports 5432 and 11434.
@@ -218,7 +222,7 @@ API details are at `http://localhost:8000/docs`. PDF and DOCX creation dates are
 
 ## Current limitations
 
-- M2 retrieval and answering are under verification. Authentication and the full chat UI are not implemented yet.
+- Authentication and the full chat UI are not implemented yet.
 - The evidence gate is heuristic; model output is not independently fact-checked. Valid citation IDs show which retrieved text was supplied, not that the model interpreted it correctly.
 - OCR quality depends on scan quality and language support. Page numbers for DOCX and TXT are not intrinsic.
 - Document dates may be missing or ambiguous; recency cannot establish authority on its own.
