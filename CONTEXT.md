@@ -19,6 +19,7 @@ M1 ingestion is merged. M2 retrieval and grounded generation are complete on `m2
 ## Dependencies
 Compose builds `backend/` and `frontend/`; CI and agent checks use `.github/` and `scripts/`.
 ## Change log
+- 2026-12-01 | codex/m2-main-smoke | Carried M2 and its checked roadmap entry onto a branch from current main | README.md
 - 2026-12-01 | m2-retrieval | Marked M2 complete after CI and recorded verification limits | README.md
 - 2026-12-01 | m2-retrieval | Documented retrieval defaults and SSE ask flow | README.md, .env.example
 - 2026-12-01 | main/phase2 | Added per-directory context index and milestone status | CONTEXT.md
