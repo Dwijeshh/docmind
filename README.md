@@ -4,7 +4,7 @@ DocMind is a document question-answering assistant designed for collections of 2
 
 Retrieval-augmented generation (RAG) can fail as collections grow: relevant passages get buried, broad questions need evidence from several documents, newer and older documents may conflict, and a global index can expose another user's material. DocMind makes those failure cases explicit in its retrieval design and evaluation.
 
-> **Status:** M1 ingestion is complete on the M1 branch. The API, worker, PostgreSQL schema, Docker Compose, tests, and a frontend placeholder are implemented. Retrieval, answering, auth, the chat UI, and evaluation remain planned; no results are claimed yet.
+> **Status:** M1 ingestion is merged. M2 retrieval and grounded generation passed CI and a real-model smoke test in PR #4; the M2 changes are pending merge to `main`. Authentication, the chat UI, and evaluation remain planned; no evaluation results are claimed yet.
 
 ## Planned features
 
@@ -138,7 +138,7 @@ The permission schema is provisional. The implementation will choose a clear use
 
 ## Retrieval design
 
-Every stage will have a configuration switch so the evaluation harness can compare pipelines. Defaults below are design targets, subject to measured tuning.
+Each M2 stage has an environment switch and a per-request override for later comparisons. Defaults below are initial values, subject to measured tuning.
 
 | Stage | Planned behavior | Config switch |
 | --- | --- | --- |
@@ -150,6 +150,10 @@ Every stage will have a configuration switch so the evaluation harness can compa
 | Reranking | Cross-encoder selects the best 5–8 passages | `RERANKING_ENABLED` |
 
 The permission predicate belongs in both summary and chunk SQL searches, before ranking and generation. The pipeline must not use inaccessible material for expansion, summaries, answers, or source display.
+
+M2 uses a server-side allowed-document hook in all summary, vector, and lexical SQL queries. The default hook permits all ready documents because authentication is M3 work; clients cannot provide their own allowed IDs. Summary search selects up to eight documents per query, with an all-document fallback if it yields no chunks. Vector and lexical ranks merge with reciprocal rank fusion (`k=60`), keeping at most 30 candidates. Diversity caps each document at two passages; the bounded recency boost is at most 0.02 and is halved for dates inferred from file metadata. The optional cross-encoder reranks the final six passages.
+
+M2's evidence gate accepts a result only when at least one selected passage has cosine similarity of `MIN_EVIDENCE_SIMILARITY` (default `0.45`) or a PostgreSQL full-text match. This is a conservative retrieval heuristic, not a proof that a claim is supported. The generation prompt requires source IDs on every factual sentence. The API validates IDs against the returned passages before emitting answer text; an uncited or invalid answer becomes the not-found response. The SSE response sends source metadata with `highlighted_text` equal to the retrieved passage, followed by answer chunks and a `done` event. Generation is buffered for citation validation before answer chunks are sent.
 
 ## Answer rules
 
@@ -188,7 +192,7 @@ docmind/
 ## Roadmap
 
 - [x] **M1:** Ingestion, summaries, embeddings, pgvector, Docker Compose; independently runnable with tests.
-- [ ] **M2:** Configurable retrieval and grounded generation with citations; independently runnable with tests.
+- [x] **M2:** Configurable retrieval and grounded generation with citations; independently runnable with tests.
 - [ ] **M3:** Chat UI, auth, and query-level permissions; independently runnable with tests.
 - [ ] **M4:** Evaluation harness, tuning, and AWS deployment guide; independently runnable with tests.
 
@@ -198,14 +202,19 @@ Each milestone will use one branch and one pull request, update these checkboxes
 
 The M1 branch implements upload and status endpoints, a database-backed ingestion worker, PDF/DOCX/TXT parsing with scanned-PDF OCR, heading-aware chunks, content-hash deduplication, 3–5 sentence summaries, embeddings, and separate pgvector HNSW indexes for chunks and summaries. CI passed 11 backend tests (including PostgreSQL indexing and OCR), lint, frontend typecheck/build, Compose validation, and a container smoke check of the API and frontend. The PostgreSQL integration test uses injected model doubles; a full run with downloaded embedding and Ollama models remains a local manual check. A fixed 384-dimensional vector schema keeps this first index simple but requires a migration and reindex for another embedding dimension. The M1 API is local-only and unauthenticated, so use synthetic documents until M3 access control is implemented.
 
+### M2 verification and tradeoffs
+
+GitHub Actions passed 23 backend tests, Ruff, the Python context check, frontend typecheck/build, Compose validation, and an API/frontend container smoke check. M2 tests use PostgreSQL with pgvector and injected model doubles to check stage switches, SQL filtering, RRF, diversification, recency, not-found behavior, citations, and the `/ask` SSE response. A separate branch-scoped smoke job indexed two fictional dated policies with real BGE embeddings and local Ollama summaries, then used the real BGE, CrossEncoder, and Ollama answer path to verify cited sources and an unrelated not-found question. This small smoke test is not a retrieval or faithfulness evaluation. Generation is buffered before answer events so source IDs can be validated. The evidence threshold and citation-format check cannot establish semantic faithfulness; M4 will measure that. M2 uses an allow-all server-side document hook until M3 authentication is implemented.
+
 ## Getting started
 
-The M1 branch provides a local ingestion stack. It needs Docker Compose. Compose starts [Ollama](https://docs.ollama.com/) in a local container; the backend image includes Tesseract. The first model download and image build can take time.
+The project provides a local ingestion and question-answering stack. It needs Docker Compose. Compose starts [Ollama](https://docs.ollama.com/) in a local container; the backend image includes Tesseract. The first model download and image build can take time.
 
 1. Copy `.env.example` to `.env`. The default `LLM_PROVIDER=ollama` uses no paid API. Do not configure Claude unless you intend to use a paid API.
 2. Run `docker compose up --build -d`, then `docker compose exec ollama ollama pull llama3.2`. The API binds to `http://localhost:8000`, the frontend placeholder to `http://localhost:3000`, and PostgreSQL and Ollama to localhost ports 5432 and 11434.
 3. Upload a synthetic file: `curl -F "file=@samples/leave-policy.txt" http://localhost:8000/upload`. An optional `document_date=YYYY-MM-DD` form field provides an explicit date.
 4. Poll `http://localhost:8000/documents` until its status is `ready`, then inspect `http://localhost:8000/documents/{id}/chunks` and the generated summary. A failed job can be retried with `POST /documents/{id}/retry` after fixing the cause.
+5. On the M2 branch, ask a question with `curl -N -H "Content-Type: application/json" -d '{"question":"What is the annual leave policy?"}' http://localhost:8000/ask`. The response is Server-Sent Events containing `sources`, `answer`, and `done` events. A `stages` object can override any retrieval switch for one request, such as `{"question":"annual leave","stages":{"query_expansion":false}}`.
 
 API details are at `http://localhost:8000/docs`. PDF and DOCX creation dates are marked as file metadata; they are not assumed to be policy-effective dates. TXT has no intrinsic page or date, so its citation locator is a section and line range unless a date is provided at upload.
 
@@ -213,7 +222,8 @@ API details are at `http://localhost:8000/docs`. PDF and DOCX creation dates are
 
 ## Current limitations
 
-- Retrieval, answer generation, authentication, and the full chat UI are not implemented yet.
+- Authentication and the full chat UI are not implemented yet.
+- The evidence gate is heuristic; model output is not independently fact-checked. Valid citation IDs show which retrieved text was supplied, not that the model interpreted it correctly.
 - OCR quality depends on scan quality and language support. Page numbers for DOCX and TXT are not intrinsic.
 - Document dates may be missing or ambiguous; recency cannot establish authority on its own.
 - Access-control behavior, search quality, and answer faithfulness must be verified with tests and the evaluation set.

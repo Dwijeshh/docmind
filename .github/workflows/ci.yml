@@ -97,3 +97,43 @@ jobs:
       - name: Stop containers
         if: always()
         run: docker compose down --volumes
+
+  real-model-smoke:
+    if: github.event_name == 'pull_request' && github.head_ref == 'codex/m2-main-smoke'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: cp .env.example .env
+      - name: Start local services
+        run: docker compose up -d --build postgres api ollama
+      - name: Pull local Ollama model
+        run: docker compose exec -T ollama ollama pull llama3.2
+      - name: Upload fictional documents
+        run: |
+          curl --fail --retry 30 --retry-delay 5 --retry-all-errors http://localhost:8000/health
+          python scripts/real_model_smoke.py upload
+      - name: Index with real local models
+        run: >-
+          docker compose run --rm --no-deps worker python -c
+          "from docmind.config import Settings;
+          from docmind.embeddings import SentenceTransformerEmbedder, load_tokenizer;
+          from docmind.llm import make_summary_provider;
+          from docmind.pipeline import run_once;
+          s = Settings.from_env();
+          e = SentenceTransformerEmbedder(s.embedding_model, s.embedding_dimensions);
+          t = load_tokenizer(s.embedding_model);
+          p = make_summary_provider(s);
+          assert run_once(s, e, t, p);
+          assert run_once(s, e, t, p)"
+      - name: Verify cited and not-found answers
+        run: python scripts/real_model_smoke.py verify
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs --tail=100
+      - name: Stop containers
+        if: always()
+        run: docker compose down --volumes
