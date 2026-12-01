@@ -1,16 +1,22 @@
-"""Local development API for M1 uploads and indexing status."""
+"""Local development API for ingestion and M2 question answering."""
 
+import json
 from contextlib import asynccontextmanager
 from datetime import date, datetime
 from pathlib import PurePosixPath
-from typing import Annotated
+from typing import Annotated, Callable
 from uuid import UUID
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from docmind import db
+from docmind.answering import NOT_FOUND, answer_prompt, source_payload, sufficient, validate_answer
 from docmind.config import Settings
+from docmind.embeddings import Embedder, SentenceTransformerEmbedder
+from docmind.llm import AnswerProvider, make_summary_provider
+from docmind.retrieval import CrossEncoderReranker, Reranker, Stages, retrieve, with_overrides
 
 
 class DocumentOut(BaseModel):
@@ -38,6 +44,20 @@ class ChunkOut(BaseModel):
     embedding_model: str
 
 
+class StageOverrides(BaseModel):
+    query_expansion: bool | None = None
+    summary_search: bool | None = None
+    hybrid_search: bool | None = None
+    diversity: bool | None = None
+    recency_boost: bool | None = None
+    reranking: bool | None = None
+
+
+class AskRequest(BaseModel):
+    question: str
+    stages: StageOverrides | None = None
+
+
 def _safe_filename(filename: str | None) -> str:
     safe = PurePosixPath((filename or "").replace("\\", "/")).name.strip()
     if not safe or safe in {".", ".."}:
@@ -61,7 +81,9 @@ def _validate_content(file_type: str, content: bytes) -> None:
             raise HTTPException(400, "TXT must be UTF-8") from error
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, *, embedder: Embedder | None = None,
+               answer_provider: AnswerProvider | None = None, reranker: Reranker | None = None,
+               allowed_documents: Callable[[], list[UUID] | None] | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
 
     @asynccontextmanager
@@ -70,6 +92,55 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
 
     app = FastAPI(title="DocMind", version="0.1.0", lifespan=lifespan)
+    models: dict[str, object] = {}
+
+    def event(kind: str, **payload) -> str:
+        return f"data: {json.dumps({'type': kind, **payload})}\n\n"
+
+    @app.post("/ask")
+    def ask(request: AskRequest):
+        question = request.question.strip()
+        if not question or len(question) > 2000:
+            raise HTTPException(400, "Question must be 1 to 2000 characters")
+        stages = with_overrides(Stages.from_settings(settings),
+                                request.stages.model_dump() if request.stages else {})
+
+        def stream():
+            try:
+                if embedder is None and "embedder" not in models:
+                    models["embedder"] = SentenceTransformerEmbedder(
+                        settings.embedding_model, settings.embedding_dimensions)
+                if answer_provider is None and "provider" not in models:
+                    models["provider"] = make_summary_provider(settings)
+                active_embedder = embedder or models["embedder"]
+                active_provider = answer_provider or models["provider"]
+                active_reranker = reranker
+                if stages.reranking and active_reranker is None:
+                    if "reranker" not in models:
+                        models["reranker"] = CrossEncoderReranker(settings.reranker_model)
+                    active_reranker = models["reranker"]
+                allowed_ids = allowed_documents() if allowed_documents else None
+                passages = retrieve(question, settings, active_embedder, active_provider,
+                                    active_reranker, stages, allowed_ids)
+                if not sufficient(passages, settings.minimum_evidence_similarity):
+                    yield event("answer", text=NOT_FOUND)
+                    yield event("done")
+                    return
+                sources = source_payload(passages)
+                raw = active_provider.answer(answer_prompt(question, sources))
+                answer = validate_answer(raw, sources)
+                if answer == NOT_FOUND:
+                    yield event("answer", text=NOT_FOUND)
+                else:
+                    yield event("sources", sources=sources)
+                    for offset in range(0, len(answer), 160):
+                        yield event("answer", text=answer[offset:offset + 160])
+                yield event("done")
+            except Exception:
+                yield event("error", message="Answer generation failed")
+
+        return StreamingResponse(stream(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache"})
 
     @app.get("/health")
     def health() -> dict[str, str]:

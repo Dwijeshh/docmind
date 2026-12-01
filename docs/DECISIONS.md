@@ -64,3 +64,16 @@ Record new decisions with the date, reason, alternatives, and consequences. Revi
 - **Decision:** Summarize long documents in several passes through the configured LLM provider, then embed the final 3–5 sentence summary in a separate table.
 - **Reason:** A single prompt cannot reliably include all text from a large document.
 - **Consequence:** Very long documents require more local inference time or paid API calls if Claude is explicitly selected; reduction can lose details and will be evaluated later.
+
+## 2026-12-01 — M2 citation validation before streaming
+
+- **Decision:** Buffer model output, validate all cited source IDs, then stream structured source and answer events.
+- **Reason:** Invalid citations must not be sent before the server can check them.
+- **Alternative:** Token streaming has lower latency but can expose unchecked citation markup.
+- **Consequence:** Time to first answer text includes model generation; validation checks source IDs and citation presence, not semantic faithfulness.
+
+## 2026-12-01 — M2 retrieval gate and ranking
+
+- **Decision:** Use a configurable 0.45 cosine-similarity threshold or a full-text hit for evidence, RRF (`k=60`), a two-passage per-document cap, and a maximum 0.02 recency boost.
+- **Reason:** These simple, inspectable defaults support stage comparisons without treating recency as authority.
+- **Consequence:** Threshold and ranking parameters need M4 evaluation; metadata dates receive a smaller boost and missing dates none.
