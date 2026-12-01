@@ -4,7 +4,7 @@ DocMind is a document question-answering assistant designed for collections of 2
 
 Retrieval-augmented generation (RAG) can fail as collections grow: relevant passages get buried, broad questions need evidence from several documents, newer and older documents may conflict, and a global index can expose another user's material. DocMind makes those failure cases explicit in its retrieval design and evaluation.
 
-> **Status:** M1 ingestion is merged. M2 retrieval and grounded generation are complete on the `m2-retrieval` branch and awaiting review. Authentication, the chat UI, and evaluation remain planned; no evaluation results are claimed yet.
+> **Status:** M1 ingestion is merged. M2 retrieval and grounded generation passed CI and a real-model smoke test in PR #4; the M2 changes are pending merge to `main`. Authentication, the chat UI, and evaluation remain planned; no evaluation results are claimed yet.
 
 ## Planned features
 
@@ -204,7 +204,7 @@ The M1 branch implements upload and status endpoints, a database-backed ingestio
 
 ### M2 verification and tradeoffs
 
-GitHub Actions passed 23 backend tests, Ruff, the Python context check, frontend typecheck/build, Compose validation, and an API/frontend container smoke check. M2 tests use PostgreSQL with pgvector and injected model doubles to check stage switches, SQL filtering, RRF, diversification, recency, not-found behavior, citations, and the `/ask` SSE response. Real BGE, CrossEncoder, and Ollama inference remains a manual local check. Generation is buffered before answer events so source IDs can be validated. The evidence threshold and citation-format check cannot establish semantic faithfulness; M4 will measure that. M2 uses an allow-all server-side document hook until M3 authentication is implemented.
+GitHub Actions passed 23 backend tests, Ruff, the Python context check, frontend typecheck/build, Compose validation, and an API/frontend container smoke check. M2 tests use PostgreSQL with pgvector and injected model doubles to check stage switches, SQL filtering, RRF, diversification, recency, not-found behavior, citations, and the `/ask` SSE response. A separate branch-scoped smoke job indexed two fictional dated policies with real BGE embeddings and local Ollama summaries, then used the real BGE, CrossEncoder, and Ollama answer path to verify cited sources and an unrelated not-found question. This small smoke test is not a retrieval or faithfulness evaluation. Generation is buffered before answer events so source IDs can be validated. The evidence threshold and citation-format check cannot establish semantic faithfulness; M4 will measure that. M2 uses an allow-all server-side document hook until M3 authentication is implemented.
 
 ## Getting started
 
