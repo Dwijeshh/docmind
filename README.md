@@ -4,7 +4,7 @@ DocMind is a document question-answering assistant designed for collections of 2
 
 Retrieval-augmented generation (RAG) can fail as collections grow: relevant passages get buried, broad questions need evidence from several documents, newer and older documents may conflict, and a global index can expose another user's material. DocMind makes those failure cases explicit in its retrieval design and evaluation.
 
-> **Status:** Documentation and architecture scaffold. The API, UI, ingestion, retrieval, and evaluation harness are planned; no results are claimed yet.
+> **Status:** M1 ingestion is complete on the M1 branch. The API, worker, PostgreSQL schema, Docker Compose, tests, and a frontend placeholder are implemented. Retrieval, answering, auth, the chat UI, and evaluation remain planned; no results are claimed yet.
 
 ## Planned features
 
@@ -172,45 +172,48 @@ The planned harness will use at least 50 labeled questions, split into `SPECIFIC
 
 No numbers will be published until the harness runs on labeled data.
 
-## Planned project structure
+## Project structure
 
 ```text
 docmind/
-├── api/                 # FastAPI routes and schemas
-├── worker/              # Parsing, OCR, summaries, embeddings
-├── retrieval/           # SQL search, fusion, diversity, reranking
-├── frontend/            # Next.js application
-├── eval/                # Synthetic questions, metrics, reports
+├── backend/docmind/     # FastAPI, worker, parser, chunker, models, SQL schema
+├── backend/tests/       # Unit and PostgreSQL integration tests
+├── frontend/            # Next.js placeholder; chat UI is M3
 ├── samples/             # Small synthetic demo documents only
-├── docs/                # Architecture, decisions, deployment guide
-├── tests/               # Unit and integration tests
-├── docker-compose.yml
+├── docs/                # Architecture and decision log
+├── compose.yaml         # Local API, worker, pgvector database, frontend
 └── .env.example
 ```
 
 ## Roadmap
 
-- [ ] **M1:** Ingestion, summaries, embeddings, pgvector, Docker Compose; independently runnable with tests.
+- [x] **M1:** Ingestion, summaries, embeddings, pgvector, Docker Compose; independently runnable with tests.
 - [ ] **M2:** Configurable retrieval and grounded generation with citations; independently runnable with tests.
 - [ ] **M3:** Chat UI, auth, and query-level permissions; independently runnable with tests.
 - [ ] **M4:** Evaluation harness, tuning, and AWS deployment guide; independently runnable with tests.
 
-Each milestone will use one branch and one pull request, update these checkboxes when complete, and record what was built, tested, and traded off. No milestone is marked complete in this scaffold.
+Each milestone will use one branch and one pull request, update these checkboxes when complete, and record what was built, tested, and traded off.
+
+### M1 verification and tradeoffs
+
+The M1 branch implements upload and status endpoints, a database-backed ingestion worker, PDF/DOCX/TXT parsing with scanned-PDF OCR, heading-aware chunks, content-hash deduplication, 3–5 sentence summaries, embeddings, and separate pgvector HNSW indexes for chunks and summaries. CI passed 11 backend tests (including PostgreSQL indexing and OCR), lint, frontend typecheck/build, Compose validation, and a container smoke check of the API and frontend. The PostgreSQL integration test uses injected model doubles; a full run with downloaded embedding and Ollama models remains a local manual check. A fixed 384-dimensional vector schema keeps this first index simple but requires a migration and reindex for another embedding dimension. The M1 API is local-only and unauthenticated, so use synthetic documents until M3 access control is implemented.
 
 ## Getting started
 
-The implementation is not available yet. After M1, the intended local workflow is:
+The M1 branch provides a local ingestion stack. It needs Docker Compose. Compose starts [Ollama](https://docs.ollama.com/) in a local container; the backend image includes Tesseract. The first model download and image build can take time.
 
-1. Copy `.env.example` to `.env` and choose `LLM_PROVIDER=ollama` for a local setup, or configure Claude credentials privately.
-2. Install Docker and Docker Compose; install Tesseract where the worker runs.
-3. Start the database, worker, API, and frontend with `docker compose up --build`.
-4. Upload synthetic documents and ask a question through the UI or API.
+1. Copy `.env.example` to `.env`. The default `LLM_PROVIDER=ollama` uses no paid API. Do not configure Claude unless you intend to use a paid API.
+2. Run `docker compose up --build -d`, then `docker compose exec ollama ollama pull llama3.2`. The API binds to `http://localhost:8000`, the frontend placeholder to `http://localhost:3000`, and PostgreSQL and Ollama to localhost ports 5432 and 11434.
+3. Upload a synthetic file: `curl -F "file=@samples/leave-policy.txt" http://localhost:8000/upload`. An optional `document_date=YYYY-MM-DD` form field provides an explicit date.
+4. Poll `http://localhost:8000/documents` until its status is `ready`, then inspect `http://localhost:8000/documents/{id}/chunks` and the generated summary. A failed job can be retried with `POST /documents/{id}/retry` after fixing the cause.
 
-These commands are a plan, not a claim that the scaffold runs today. Never commit `.env`, API keys, or real documents.
+API details are at `http://localhost:8000/docs`. PDF and DOCX creation dates are marked as file metadata; they are not assumed to be policy-effective dates. TXT has no intrinsic page or date, so its citation locator is a section and line range unless a date is provided at upload.
+
+**Local development only:** M1 has no authentication. Use synthetic documents and keep the ports bound to localhost. Never commit `.env`, API keys, or real documents.
 
 ## Current limitations
 
-- This is a documentation scaffold; all runtime components and tests remain to be built.
+- Retrieval, answer generation, authentication, and the full chat UI are not implemented yet.
 - OCR quality depends on scan quality and language support. Page numbers for DOCX and TXT are not intrinsic.
 - Document dates may be missing or ambiguous; recency cannot establish authority on its own.
 - Access-control behavior, search quality, and answer faithfulness must be verified with tests and the evaluation set.

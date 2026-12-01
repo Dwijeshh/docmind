@@ -21,6 +21,7 @@ coverage/
 .docker/
 postgres_data/
 pgdata/
+data/
 *.log
 
 # Secrets and local configuration
