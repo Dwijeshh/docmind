@@ -16,5 +16,6 @@ Describe any limitation, migration, dependency, or follow-up work.
 - [ ] I used only synthetic sample data; no secrets or real documents are included.
 - [ ] I added or updated meaningful tests for behavior changes.
 - [ ] I updated documentation and the roadmap if the change completes milestone work.
+- [ ] I updated `CONTEXT.md` in every directory I touched (see `AGENTS.md`).
 
 This template does not grant a license to use or redistribute DocMind. See `CONTRIBUTING.md` and `LICENSE` in the repository root.

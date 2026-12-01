@@ -21,3 +21,7 @@ For invited contributors:
 5. Complete the pull request template with the change, tests, and tradeoffs.
 
 The owner reviews and decides whether to accept each contribution. No paid API or cloud resource should be created as part of a contribution without the owner's approval.
+
+## Context files for AI agents
+
+Each tracked directory has a `CONTEXT.md` describing its purpose, contents, conventions, dependencies, and short change log. Read the root file first, then the context file in each directory before editing it. When a directory's files or behavior change, update its `CONTEXT.md` in the same commit. New directories need one too. Run `python scripts/check_context.py` before committing; pull requests also check changed directories against the base branch. See `AGENTS.md` for the shared agent rules.
