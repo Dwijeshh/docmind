@@ -2,11 +2,11 @@
 
 ## Supported versions
 
-DocMind is a documentation scaffold and has no production release or supported runtime version yet. Security reports about future code, dependencies, access control, or data exposure are still welcome.
+DocMind has a local demo runtime but no production release or supported deployment version. Security reports about code, dependencies, access control, or data exposure are welcome.
 
 | Version | Security fixes |
 | --- | --- |
-| Current scaffold | No runtime code yet |
+| Current development branch | Local demo only; no production support |
 | Future releases | To be announced |
 
 ## Report a vulnerability

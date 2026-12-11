@@ -24,6 +24,14 @@ Document summaries are separate from chunks because broad questions often requir
 
 ## Search and ranking
 
+### M3 local access boundary
+
+FastAPI authenticates local username/password accounts. Passwords use salted scrypt hashes; opaque session tokens are stored only as SHA-256 hashes in PostgreSQL, expire after eight hours, and can be revoked on logout. A one-time interactive CLI creates the first administrator without storing a default password. The Next.js same-origin proxy keeps the token in an HttpOnly cookie and forwards it as a bearer credential. Compose supplies the internal API address.
+
+Administrators can upload, retry processing, create accounts and roles, and grant roles to documents. Other users read only documents granted to one of their roles. The admin role bypasses document grants. Document listing, detail, chunks, summary search, vector search, and lexical search all apply the role predicate in SQL before rows leave PostgreSQL. The ask route passes the authenticated user ID into retrieval, so prompt context and citations inherit the same restriction. Grants are checked per request, so changes take effect without new sessions. Existing ungranted documents are admin-only until shared.
+
+The UI provides sign-in, a document library, admin access controls, streamed answers, and a source passage drawer. Local accounts are for the demo; production deployment would require a separate identity and session review.
+
 ### M2 implementation boundary
 
 The M2 branch adds a retrieval pipeline with switches from environment defaults or per-request overrides. Summary vectors pick document candidates, with an all-document fallback if the candidate set returns no chunks. Each search SQL statement includes a server-supplied allowed-document predicate before ranking. M2's default hook allows all ready documents; it is not authentication. Vector cosine and full-text ranks merge through reciprocal rank fusion, then a per-document cap, a bounded date boost, and an optional cross-encoder select up to six passages. File-metadata dates get half the boost of explicit upload dates; missing dates receive none. This ranking never establishes which conflicting policy is authoritative.

@@ -14,6 +14,14 @@ from psycopg.rows import dict_row
 
 from docmind.config import Settings
 
+ACCESS_SQL = """(
+    EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+            WHERE ur.user_id = %s AND r.name = 'admin')
+    OR EXISTS (SELECT 1 FROM document_permissions dp
+               JOIN user_roles ur ON ur.role_id = dp.role_id
+               WHERE dp.document_id = d.id AND ur.user_id = %s)
+)"""
+
 
 def connect(database_url: str) -> psycopg.Connection:
     return psycopg.connect(database_url, row_factory=dict_row)
@@ -66,9 +74,9 @@ def save_upload(connection: psycopg.Connection, settings: Settings, filename: st
     ).fetchone()
 
 
-def list_documents(connection: psycopg.Connection) -> list[dict]:
+def list_documents(connection: psycopg.Connection, user_id: UUID) -> list[dict]:
     return connection.execute(
-        """SELECT d.id, d.filename, d.file_type, d.content_sha256, d.document_date,
+        f"""SELECT d.id, d.filename, d.file_type, d.content_sha256, d.document_date,
                   d.date_source,
                   d.status, d.error, d.created_at, d.processed_at,
                   count(c.id)::integer AS chunk_count,
@@ -76,14 +84,16 @@ def list_documents(connection: psycopg.Connection) -> list[dict]:
            FROM documents d
            LEFT JOIN chunks c ON c.document_id = d.id
            LEFT JOIN document_summaries s ON s.document_id = d.id
+           WHERE {ACCESS_SQL}
            GROUP BY d.id, s.content
-           ORDER BY d.created_at DESC"""
+           ORDER BY d.created_at DESC""",
+        (user_id, user_id),
     ).fetchall()
 
 
-def get_document(connection: psycopg.Connection, document_id: UUID) -> dict | None:
+def get_document(connection: psycopg.Connection, document_id: UUID, user_id: UUID) -> dict | None:
     return connection.execute(
-        """SELECT d.id, d.filename, d.file_type, d.content_sha256, d.document_date,
+        f"""SELECT d.id, d.filename, d.file_type, d.content_sha256, d.document_date,
                   d.date_source,
                   d.status, d.error, d.created_at, d.processed_at,
                   count(c.id)::integer AS chunk_count,
@@ -91,9 +101,9 @@ def get_document(connection: psycopg.Connection, document_id: UUID) -> dict | No
            FROM documents d
            LEFT JOIN chunks c ON c.document_id = d.id
            LEFT JOIN document_summaries s ON s.document_id = d.id
-           WHERE d.id = %s
+           WHERE d.id = %s AND {ACCESS_SQL}
            GROUP BY d.id, s.content""",
-        (document_id,),
+        (document_id, user_id, user_id),
     ).fetchone()
 
 

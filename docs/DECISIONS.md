@@ -2,6 +2,19 @@
 
 Record new decisions with the date, reason, alternatives, and consequences. Revisit entries when implementation or evaluation evidence changes.
 
+## 2026-12-11 — M3 local accounts and admin-only ingestion
+
+- **Decision:** Use local username/password accounts for the demo. Bootstrap an administrator interactively, store salted scrypt password hashes, and use revocable eight-hour database sessions. The browser holds its token in an HttpOnly same-origin cookie.
+- **Reason:** The demo has no identity provider, and the owner selected local accounts. Administrator-only uploads keep document ingestion and grant assignment under one trusted role.
+- **Alternative:** External identity providers would require separate configuration and operational dependencies.
+- **Consequence:** Administrators create users, roles, and document grants. Existing documents have no non-admin access until granted. A production identity review remains future work.
+
+## 2026-12-11 — M3 SQL access predicate on every read
+
+- **Decision:** Apply user-role/document-role grants in SQL for document listing, detail, chunks, summary search, vector search, and lexical search; pass the authenticated user ID into the ask pipeline.
+- **Reason:** This keeps inaccessible rows out of prompts, source events, and top-k ranking.
+- **Consequence:** Grant changes take effect on the next request; permission integration tests cover overlapping roles and private documents.
+
 ## 2026-11-07 — Documentation before implementation
 
 - **Decision:** Establish the product requirements, architecture, and measurement plan before writing runtime code.

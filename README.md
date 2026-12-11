@@ -151,7 +151,7 @@ Each M2 stage has an environment switch and a per-request override for later com
 
 The permission predicate belongs in both summary and chunk SQL searches, before ranking and generation. The pipeline must not use inaccessible material for expansion, summaries, answers, or source display.
 
-M2 uses a server-side allowed-document hook in all summary, vector, and lexical SQL queries. The default hook permits all ready documents because authentication is M3 work; clients cannot provide their own allowed IDs. Summary search selects up to eight documents per query, with an all-document fallback if it yields no chunks. Vector and lexical ranks merge with reciprocal rank fusion (`k=60`), keeping at most 30 candidates. Diversity caps each document at two passages; the bounded recency boost is at most 0.02 and is halved for dates inferred from file metadata. The optional cross-encoder reranks the final six passages.
+M2 introduced a server-side allowed-document hook in summary, vector, and lexical SQL queries. M3 now adds a user-role grant predicate to each of those queries; clients cannot provide their own allowed IDs. Summary search selects up to eight documents per query, with an all-document fallback if it yields no chunks. Vector and lexical ranks merge through reciprocal rank fusion (`k=60`), keeping at most 30 candidates. Diversity caps each document at two passages; the bounded date boost is at most 0.02 and is halved for dates inferred from file metadata. The optional cross-encoder reranks the final six passages.
 
 M2's evidence gate accepts a result only when at least one selected passage has cosine similarity of `MIN_EVIDENCE_SIMILARITY` (default `0.45`) or a PostgreSQL full-text match. This is a conservative retrieval heuristic, not a proof that a claim is supported. The generation prompt requires source IDs on every factual sentence. The API validates IDs against the returned passages before emitting answer text; an uncited or invalid answer becomes the not-found response. The SSE response sends source metadata with `highlighted_text` equal to the retrieved passage, followed by answer chunks and a `done` event. Generation is buffered for citation validation before answer chunks are sent.
 
@@ -182,7 +182,7 @@ No numbers will be published until the harness runs on labeled data.
 docmind/
 ├── backend/docmind/     # FastAPI, worker, parser, chunker, models, SQL schema
 ├── backend/tests/       # Unit and PostgreSQL integration tests
-├── frontend/            # Next.js placeholder; chat UI is M3
+├── frontend/            # Next.js chat, source viewer, and admin workspace
 ├── samples/             # Small synthetic demo documents only
 ├── docs/                # Architecture and decision log
 ├── compose.yaml         # Local API, worker, pgvector database, frontend
@@ -193,7 +193,7 @@ docmind/
 
 - [x] **M1:** Ingestion, summaries, embeddings, pgvector, Docker Compose; independently runnable with tests.
 - [x] **M2:** Configurable retrieval and grounded generation with citations; independently runnable with tests.
-- [ ] **M3:** Chat UI, auth, and query-level permissions; independently runnable with tests.
+- [x] **M3:** Chat UI, auth, and query-level permissions; independently runnable with tests.
 - [ ] **M4:** Evaluation harness, tuning, and AWS deployment guide; independently runnable with tests.
 
 Each milestone will use one branch and one pull request, update these checkboxes when complete, and record what was built, tested, and traded off.
@@ -206,27 +206,31 @@ The M1 branch implements upload and status endpoints, a database-backed ingestio
 
 GitHub Actions passed 23 backend tests, Ruff, the Python context check, frontend typecheck/build, Compose validation, and an API/frontend container smoke check. M2 tests use PostgreSQL with pgvector and injected model doubles to check stage switches, SQL filtering, RRF, diversification, recency, not-found behavior, citations, and the `/ask` SSE response. A separate branch-scoped smoke job indexed two fictional dated policies with real BGE embeddings and local Ollama summaries, then used the real BGE, CrossEncoder, and Ollama answer path to verify cited sources and an unrelated not-found question. This small smoke test is not a retrieval or faithfulness evaluation. Generation is buffered before answer events so source IDs can be validated. The evidence threshold and citation-format check cannot establish semantic faithfulness; M4 will measure that. M2 uses an allow-all server-side document hook until M3 authentication is implemented.
 
+### M3 verification and tradeoffs
+
+GitHub Actions passed Ruff, 25 backend tests, the Python context check, frontend typecheck/build, Compose validation, and an API/frontend container smoke check. The new tests cover login/logout, expired sessions, admin-only uploads, overlapping document grants, private document reads, SQL-filtered summary/chunk search, and source events. The local UI uses an HttpOnly cookie and a same-origin proxy; the backend stores only session token hashes. Accounts are for a local demo and do not yet support password reset or external identity providers. The container smoke check verifies service startup and health; it does not exercise a full browser session or real model inference under M3 permissions.
+
 ## Getting started
 
 The project provides a local ingestion and question-answering stack. It needs Docker Compose. Compose starts [Ollama](https://docs.ollama.com/) in a local container; the backend image includes Tesseract. The first model download and image build can take time.
 
 1. Copy `.env.example` to `.env`. The default `LLM_PROVIDER=ollama` uses no paid API. Do not configure Claude unless you intend to use a paid API.
-2. Run `docker compose up --build -d`, then `docker compose exec ollama ollama pull llama3.2`. The API binds to `http://localhost:8000`, the frontend placeholder to `http://localhost:3000`, and PostgreSQL and Ollama to localhost ports 5432 and 11434.
-3. Upload a synthetic file: `curl -F "file=@samples/leave-policy.txt" http://localhost:8000/upload`. An optional `document_date=YYYY-MM-DD` form field provides an explicit date.
-4. Poll `http://localhost:8000/documents` until its status is `ready`, then inspect `http://localhost:8000/documents/{id}/chunks` and the generated summary. A failed job can be retried with `POST /documents/{id}/retry` after fixing the cause.
-5. On the M2 branch, ask a question with `curl -N -H "Content-Type: application/json" -d '{"question":"What is the annual leave policy?"}' http://localhost:8000/ask`. The response is Server-Sent Events containing `sources`, `answer`, and `done` events. A `stages` object can override any retrieval switch for one request, such as `{"question":"annual leave","stages":{"query_expansion":false}}`.
+2. Run `docker compose up --build -d`, then `docker compose exec ollama ollama pull llama3.2`. The API binds to `http://localhost:8000`, the workspace to `http://localhost:3000`, and PostgreSQL and Ollama to localhost ports 5432 and 11434.
+3. Bootstrap the first administrator interactively: `docker compose exec api python -m docmind.manage create-admin localadmin`. Enter a unique password of 12–128 characters at the prompt. No default password is stored in the repository.
+4. Open `http://localhost:3000` and sign in. The administrator can upload a synthetic PDF, DOCX, or TXT document, create accounts and roles, and grant a role access from the document details panel. Viewers can only read granted documents; only administrators can upload. Wait for the document to become ready, then ask questions in the chat. The source cards open the exact cited passages.
+5. For direct API use, obtain a token with `POST /auth/login` and pass `Authorization: Bearer <token>` on protected requests. `/ask` returns Server-Sent Events containing `sources`, `answer`, and `done` events. A `stages` object can override retrieval switches for one request.
 
 API details are at `http://localhost:8000/docs`. PDF and DOCX creation dates are marked as file metadata; they are not assumed to be policy-effective dates. TXT has no intrinsic page or date, so its citation locator is a section and line range unless a date is provided at upload.
 
-**Local development only:** M1 has no authentication. Use synthetic documents and keep the ports bound to localhost. Never commit `.env`, API keys, or real documents.
+**Local development only:** M3 uses local demo accounts and role grants. Use synthetic documents and keep the ports bound to localhost. Never commit `.env`, API keys, passwords, or real documents.
 
 ## Current limitations
 
-- Authentication and the full chat UI are not implemented yet.
+- Local account management has no password reset or external identity integration.
 - The evidence gate is heuristic; model output is not independently fact-checked. Valid citation IDs show which retrieved text was supplied, not that the model interpreted it correctly.
 - OCR quality depends on scan quality and language support. Page numbers for DOCX and TXT are not intrinsic.
 - Document dates may be missing or ambiguous; recency cannot establish authority on its own.
-- Access-control behavior, search quality, and answer faithfulness must be verified with tests and the evaluation set.
+- Search quality and answer faithfulness still need the M4 evaluation set.
 
 See [architecture](docs/ARCHITECTURE.md) and [decision log](docs/DECISIONS.md) for design rationale.
 
