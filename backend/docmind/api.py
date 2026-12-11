@@ -1,4 +1,4 @@
-"""Local development API for ingestion and M2 question answering."""
+"""Authenticated local API for ingestion and grounded question answering."""
 
 import json
 from contextlib import asynccontextmanager
@@ -9,8 +9,8 @@ from uuid import UUID
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
 from psycopg.errors import UniqueViolation
+from pydantic import BaseModel
 
 from docmind import auth, db
 from docmind.answering import NOT_FOUND, answer_prompt, source_payload, sufficient, validate_answer

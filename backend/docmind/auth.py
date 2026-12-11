@@ -7,8 +7,6 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
-from docmind import db
-
 USERNAME = re.compile(r"^[a-z][a-z0-9_.-]{2,39}$")
 ROLE = re.compile(r"^[a-z][a-z0-9_-]{2,39}$")
 SESSION_HOURS = 8
