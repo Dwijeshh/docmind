@@ -151,7 +151,7 @@ Each M2 stage has an environment switch and a per-request override for later com
 
 The permission predicate belongs in both summary and chunk SQL searches, before ranking and generation. The pipeline must not use inaccessible material for expansion, summaries, answers, or source display.
 
-M2 uses a server-side allowed-document hook in all summary, vector, and lexical SQL queries. The default hook permits all ready documents because authentication is M3 work; clients cannot provide their own allowed IDs. Summary search selects up to eight documents per query, with an all-document fallback if it yields no chunks. Vector and lexical ranks merge with reciprocal rank fusion (`k=60`), keeping at most 30 candidates. Diversity caps each document at two passages; the bounded recency boost is at most 0.02 and is halved for dates inferred from file metadata. The optional cross-encoder reranks the final six passages.
+M2 introduced a server-side allowed-document hook in summary, vector, and lexical SQL queries. M3 now adds a user-role grant predicate to each of those queries; clients cannot provide their own allowed IDs. Summary search selects up to eight documents per query, with an all-document fallback if it yields no chunks. Vector and lexical ranks merge through reciprocal rank fusion (`k=60`), keeping at most 30 candidates. Diversity caps each document at two passages; the bounded date boost is at most 0.02 and is halved for dates inferred from file metadata. The optional cross-encoder reranks the final six passages.
 
 M2's evidence gate accepts a result only when at least one selected passage has cosine similarity of `MIN_EVIDENCE_SIMILARITY` (default `0.45`) or a PostgreSQL full-text match. This is a conservative retrieval heuristic, not a proof that a claim is supported. The generation prompt requires source IDs on every factual sentence. The API validates IDs against the returned passages before emitting answer text; an uncited or invalid answer becomes the not-found response. The SSE response sends source metadata with `highlighted_text` equal to the retrieved passage, followed by answer chunks and a `done` event. Generation is buffered for citation validation before answer chunks are sent.
 
@@ -193,7 +193,7 @@ docmind/
 
 - [x] **M1:** Ingestion, summaries, embeddings, pgvector, Docker Compose; independently runnable with tests.
 - [x] **M2:** Configurable retrieval and grounded generation with citations; independently runnable with tests.
-- [ ] **M3:** Chat UI, auth, and query-level permissions; independently runnable with tests.
+- [x] **M3:** Chat UI, auth, and query-level permissions; independently runnable with tests.
 - [ ] **M4:** Evaluation harness, tuning, and AWS deployment guide; independently runnable with tests.
 
 Each milestone will use one branch and one pull request, update these checkboxes when complete, and record what was built, tested, and traded off.
@@ -205,6 +205,10 @@ The M1 branch implements upload and status endpoints, a database-backed ingestio
 ### M2 verification and tradeoffs
 
 GitHub Actions passed 23 backend tests, Ruff, the Python context check, frontend typecheck/build, Compose validation, and an API/frontend container smoke check. M2 tests use PostgreSQL with pgvector and injected model doubles to check stage switches, SQL filtering, RRF, diversification, recency, not-found behavior, citations, and the `/ask` SSE response. A separate branch-scoped smoke job indexed two fictional dated policies with real BGE embeddings and local Ollama summaries, then used the real BGE, CrossEncoder, and Ollama answer path to verify cited sources and an unrelated not-found question. This small smoke test is not a retrieval or faithfulness evaluation. Generation is buffered before answer events so source IDs can be validated. The evidence threshold and citation-format check cannot establish semantic faithfulness; M4 will measure that. M2 uses an allow-all server-side document hook until M3 authentication is implemented.
+
+### M3 verification and tradeoffs
+
+GitHub Actions passed Ruff, 25 backend tests, the Python context check, frontend typecheck/build, Compose validation, and an API/frontend container smoke check. The new tests cover login/logout, expired sessions, admin-only uploads, overlapping document grants, private document reads, SQL-filtered summary/chunk search, and source events. The local UI uses an HttpOnly cookie and a same-origin proxy; the backend stores only session token hashes. Accounts are for a local demo and do not yet support password reset or external identity providers. The container smoke check verifies service startup and health; it does not exercise a full browser session or real model inference under M3 permissions.
 
 ## Getting started
 
