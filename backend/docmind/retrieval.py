@@ -47,27 +47,32 @@ class CrossEncoderReranker:
 
 
 def search_summaries(connection, vector: str, model: str,
-                     allowed_ids: list[UUID] | None, limit: int = 8) -> list[dict]:
-    """None means the M2 allow-all stub; an empty list denies everything."""
+                     allowed_ids: list[UUID] | None, limit: int = 8,
+                     user_id: UUID | None = None) -> list[dict]:
+    """Apply role grants in SQL; optional ID filter is retained for evaluation tests."""
     return connection.execute(
-        """SELECT d.id AS document_id, 1 - (s.embedding <=> %s::vector) AS similarity
+        f"""SELECT d.id AS document_id, 1 - (s.embedding <=> %s::vector) AS similarity
            FROM document_summaries s JOIN documents d ON d.id = s.document_id
            WHERE d.status = 'ready' AND s.embedding_model = %s
              AND (%s::uuid[] IS NULL OR d.id = ANY(%s::uuid[]))
+             AND (%s::uuid IS NULL OR {db.ACCESS_SQL})
            ORDER BY s.embedding <=> %s::vector LIMIT %s""",
-        (vector, model, allowed_ids, allowed_ids, vector, limit),
+        (vector, model, allowed_ids, allowed_ids, user_id, user_id, user_id, vector, limit),
     ).fetchall()
 
 
 def search_chunks(connection, query: str, vector: str, model: str,
                   allowed_ids: list[UUID] | None, candidate_ids: list[UUID] | None,
-                  *, hybrid: bool, limit: int = 30) -> list[list[dict]]:
+                  *, hybrid: bool, limit: int = 30,
+                  user_id: UUID | None = None) -> list[list[dict]]:
     cols = """c.id, c.document_id, c.content, c.page_number, c.section, c.locator,
               d.filename, d.file_type, d.document_date, d.date_source"""
-    predicate = """d.status = 'ready' AND c.embedding_model = %s
+    predicate = f"""d.status = 'ready' AND c.embedding_model = %s
         AND (%s::uuid[] IS NULL OR d.id = ANY(%s::uuid[]))
-        AND (%s::uuid[] IS NULL OR d.id = ANY(%s::uuid[]))"""
-    args = (model, allowed_ids, allowed_ids, candidate_ids, candidate_ids)
+        AND (%s::uuid[] IS NULL OR d.id = ANY(%s::uuid[]))
+        AND (%s::uuid IS NULL OR {db.ACCESS_SQL})"""
+    args = (model, allowed_ids, allowed_ids, candidate_ids, candidate_ids,
+            user_id, user_id, user_id)
     vector_rows = connection.execute(
         f"""SELECT {cols}, 1 - (c.embedding <=> %s::vector) AS similarity
             FROM chunks c JOIN documents d ON d.id = c.document_id
@@ -136,19 +141,20 @@ def diversify(passages: list[dict], cap: int = 2) -> list[dict]:
 
 def _search(connection, question: str, queries: list[str], vectors: list[list[float]],
             settings: Settings, stages: Stages, allowed_ids: list[UUID] | None,
-            candidate_ids: list[UUID] | None) -> list[dict]:
+            candidate_ids: list[UUID] | None, user_id: UUID | None) -> list[dict]:
     rows = []
     for query, vector in zip(queries, vectors, strict=True):
         rows.extend(search_chunks(connection, query,
                                   db.vector_literal(vector, settings.embedding_dimensions),
                                   settings.embedding_model, allowed_ids, candidate_ids,
-                                  hybrid=stages.hybrid_search))
+                                  hybrid=stages.hybrid_search, user_id=user_id))
     return reciprocal_rank_fusion(rows)[:30]
 
 
 def retrieve(question: str, settings: Settings, embedder: Embedder,
              expander: QueryExpander, reranker: Reranker | None,
-             stages: Stages, allowed_ids: list[UUID] | None = None) -> list[dict]:
+             stages: Stages, allowed_ids: list[UUID] | None = None,
+             user_id: UUID | None = None) -> list[dict]:
     queries = [question]
     if stages.query_expansion:
         for variant in expander.expand_queries(question):
@@ -167,14 +173,14 @@ def retrieve(question: str, settings: Settings, embedder: Embedder,
             for vector in vectors:
                 hits = search_summaries(connection,
                                         db.vector_literal(vector, settings.embedding_dimensions),
-                                        settings.embedding_model, allowed_ids)
+                                        settings.embedding_model, allowed_ids, user_id=user_id)
                 summary_ids.extend(row["document_id"] for row in hits)
             candidates = list(dict.fromkeys(summary_ids))
         passages = _search(connection, question, queries, vectors, settings, stages,
-                           allowed_ids, candidates)
+                           allowed_ids, candidates, user_id)
         if stages.summary_search and not passages:
             passages = _search(connection, question, queries, vectors, settings, stages,
-                               allowed_ids, None)
+                               allowed_ids, None, user_id)
     if stages.recency_boost:
         passages = recency_boost(passages)
     if stages.diversity:

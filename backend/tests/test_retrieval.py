@@ -7,7 +7,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from docmind import db, retrieval
+from docmind import auth, db, retrieval
 from docmind.answering import NOT_FOUND, answer_prompt, source_payload, validate_answer
 from docmind.api import create_app
 from docmind.config import Settings
@@ -65,6 +65,7 @@ def seeded(tmp_path, monkeypatch):
     db.initialize_schema(url)
     with db.connect(url) as connection:
         connection.execute("TRUNCATE documents CASCADE")
+        connection.execute("TRUNCATE users CASCADE")
         records = []
         for name, content, when in [
             ("older.txt", "Annual leave is 20 days.", date(2024, 1, 1)),
@@ -97,6 +98,16 @@ def seeded(tmp_path, monkeypatch):
     yield settings, records
     with db.connect(url) as connection:
         connection.execute("TRUNCATE documents CASCADE")
+        connection.execute("TRUNCATE users CASCADE")
+
+
+@pytest.fixture
+def admin_headers(seeded):
+    settings, _ = seeded
+    with db.connect(settings.database_url) as connection:
+        auth.create_user(connection, "localadmin", "synthetic-password-123", ["admin"])
+        token, _ = auth.login(connection, "localadmin", "synthetic-password-123")
+    return {"Authorization": f"Bearer {token}"}
 
 
 def test_rrf_merges_duplicates_and_diversity():
@@ -204,13 +215,14 @@ def _events(response):
             if line.startswith("data: ")]
 
 
-def test_ask_stream_citations_and_not_found(seeded):
+def test_ask_stream_citations_and_not_found(seeded, admin_headers):
     settings, records = seeded
     provider = FakeProvider("The sources report different annual leave amounts [S1][S2].")
     app = create_app(settings, embedder=FakeEmbedder(), answer_provider=provider,
                      reranker=FakeReranker(), allowed_documents=lambda: records)
     with TestClient(app) as client:
-        response = client.post("/ask", json={"question": "annual leave"})
+        response = client.post("/ask", json={"question": "annual leave"},
+                               headers=admin_headers)
         assert response.status_code == 200
         assert response.headers["content-type"].startswith("text/event-stream")
         events = _events(response)
@@ -222,12 +234,14 @@ def test_ask_stream_citations_and_not_found(seeded):
         assert events[-1]["type"] == "done"
 
         absent = _events(client.post("/ask", json={"question": "unrelated question",
-                                                  "stages": {"query_expansion": False}}))
+                                                  "stages": {"query_expansion": False}},
+                                     headers=admin_headers))
         assert absent[0] == {"type": "answer", "text": NOT_FOUND}
         assert all(event["type"] != "sources" for event in absent)
 
         private = create_app(settings, embedder=FakeEmbedder(), answer_provider=provider,
                              reranker=FakeReranker(), allowed_documents=lambda: [])
         with TestClient(private) as other:
-            denied = _events(other.post("/ask", json={"question": "annual leave"}))
+            denied = _events(other.post("/ask", json={"question": "annual leave"},
+                                        headers=admin_headers))
             assert denied[0] == {"type": "answer", "text": NOT_FOUND}

@@ -182,7 +182,7 @@ No numbers will be published until the harness runs on labeled data.
 docmind/
 ├── backend/docmind/     # FastAPI, worker, parser, chunker, models, SQL schema
 ├── backend/tests/       # Unit and PostgreSQL integration tests
-├── frontend/            # Next.js placeholder; chat UI is M3
+├── frontend/            # Next.js chat, source viewer, and admin workspace
 ├── samples/             # Small synthetic demo documents only
 ├── docs/                # Architecture and decision log
 ├── compose.yaml         # Local API, worker, pgvector database, frontend
@@ -211,22 +211,22 @@ GitHub Actions passed 23 backend tests, Ruff, the Python context check, frontend
 The project provides a local ingestion and question-answering stack. It needs Docker Compose. Compose starts [Ollama](https://docs.ollama.com/) in a local container; the backend image includes Tesseract. The first model download and image build can take time.
 
 1. Copy `.env.example` to `.env`. The default `LLM_PROVIDER=ollama` uses no paid API. Do not configure Claude unless you intend to use a paid API.
-2. Run `docker compose up --build -d`, then `docker compose exec ollama ollama pull llama3.2`. The API binds to `http://localhost:8000`, the frontend placeholder to `http://localhost:3000`, and PostgreSQL and Ollama to localhost ports 5432 and 11434.
-3. Upload a synthetic file: `curl -F "file=@samples/leave-policy.txt" http://localhost:8000/upload`. An optional `document_date=YYYY-MM-DD` form field provides an explicit date.
-4. Poll `http://localhost:8000/documents` until its status is `ready`, then inspect `http://localhost:8000/documents/{id}/chunks` and the generated summary. A failed job can be retried with `POST /documents/{id}/retry` after fixing the cause.
-5. On the M2 branch, ask a question with `curl -N -H "Content-Type: application/json" -d '{"question":"What is the annual leave policy?"}' http://localhost:8000/ask`. The response is Server-Sent Events containing `sources`, `answer`, and `done` events. A `stages` object can override any retrieval switch for one request, such as `{"question":"annual leave","stages":{"query_expansion":false}}`.
+2. Run `docker compose up --build -d`, then `docker compose exec ollama ollama pull llama3.2`. The API binds to `http://localhost:8000`, the workspace to `http://localhost:3000`, and PostgreSQL and Ollama to localhost ports 5432 and 11434.
+3. Bootstrap the first administrator interactively: `docker compose exec api python -m docmind.manage create-admin localadmin`. Enter a unique password of 12–128 characters at the prompt. No default password is stored in the repository.
+4. Open `http://localhost:3000` and sign in. The administrator can upload a synthetic PDF, DOCX, or TXT document, create accounts and roles, and grant a role access from the document details panel. Viewers can only read granted documents; only administrators can upload. Wait for the document to become ready, then ask questions in the chat. The source cards open the exact cited passages.
+5. For direct API use, obtain a token with `POST /auth/login` and pass `Authorization: Bearer <token>` on protected requests. `/ask` returns Server-Sent Events containing `sources`, `answer`, and `done` events. A `stages` object can override retrieval switches for one request.
 
 API details are at `http://localhost:8000/docs`. PDF and DOCX creation dates are marked as file metadata; they are not assumed to be policy-effective dates. TXT has no intrinsic page or date, so its citation locator is a section and line range unless a date is provided at upload.
 
-**Local development only:** M1 has no authentication. Use synthetic documents and keep the ports bound to localhost. Never commit `.env`, API keys, or real documents.
+**Local development only:** M3 uses local demo accounts and role grants. Use synthetic documents and keep the ports bound to localhost. Never commit `.env`, API keys, passwords, or real documents.
 
 ## Current limitations
 
-- Authentication and the full chat UI are not implemented yet.
+- Local account management has no password reset or external identity integration.
 - The evidence gate is heuristic; model output is not independently fact-checked. Valid citation IDs show which retrieved text was supplied, not that the model interpreted it correctly.
 - OCR quality depends on scan quality and language support. Page numbers for DOCX and TXT are not intrinsic.
 - Document dates may be missing or ambiguous; recency cannot establish authority on its own.
-- Access-control behavior, search quality, and answer faithfulness must be verified with tests and the evaluation set.
+- Search quality and answer faithfulness still need the M4 evaluation set.
 
 See [architecture](docs/ARCHITECTURE.md) and [decision log](docs/DECISIONS.md) for design rationale.
 

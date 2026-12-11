@@ -7,11 +7,12 @@ from pathlib import PurePosixPath
 from typing import Annotated, Callable
 from uuid import UUID
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
+from psycopg.errors import UniqueViolation
 
-from docmind import db
+from docmind import auth, db
 from docmind.answering import NOT_FOUND, answer_prompt, source_payload, sufficient, validate_answer
 from docmind.config import Settings
 from docmind.embeddings import Embedder, SentenceTransformerEmbedder
@@ -58,6 +59,30 @@ class AskRequest(BaseModel):
     stages: StageOverrides | None = None
 
 
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+class UserOut(BaseModel):
+    id: UUID
+    external_subject: str
+    active: bool
+    roles: list[str]
+
+
+class UserCreate(LoginRequest):
+    roles: list[str]
+
+
+class RoleName(BaseModel):
+    name: str
+
+
+class GrantOut(BaseModel):
+    roles: list[str]
+
+
 def _safe_filename(filename: str | None) -> str:
     safe = PurePosixPath((filename or "").replace("\\", "/")).name.strip()
     if not safe or safe in {".", ".."}:
@@ -94,11 +119,82 @@ def create_app(settings: Settings | None = None, *, embedder: Embedder | None = 
     app = FastAPI(title="DocMind", version="0.1.0", lifespan=lifespan)
     models: dict[str, object] = {}
 
+    def current_user(authorization: Annotated[str | None, Header()] = None) -> dict:
+        if not authorization or not authorization.startswith("Bearer "):
+            raise HTTPException(401, "Sign in required", headers={"WWW-Authenticate": "Bearer"})
+        token = authorization[7:]
+        with db.connect(settings.database_url) as connection:
+            user = auth.user_for_token(connection, token)
+        if user is None:
+            raise HTTPException(401, "Session expired or invalid",
+                                headers={"WWW-Authenticate": "Bearer"})
+        return user
+
+    def admin_user(user: Annotated[dict, Depends(current_user)]) -> dict:
+        if "admin" not in user["roles"]:
+            raise HTTPException(403, "Admin role required")
+        return user
+
+    @app.post("/auth/login")
+    def login(request: LoginRequest):
+        with db.connect(settings.database_url) as connection:
+            result = auth.login(connection, request.username, request.password)
+        if result is None:
+            raise HTTPException(401, "Invalid username or password")
+        token, user = result
+        return {"token": token, "user": UserOut.model_validate(user)}
+
+    @app.get("/auth/me", response_model=UserOut)
+    def me(user: Annotated[dict, Depends(current_user)]):
+        return user
+
+    @app.post("/auth/logout", status_code=204)
+    def logout(authorization: Annotated[str, Header()],
+               _: Annotated[dict, Depends(current_user)]):
+        with db.connect(settings.database_url) as connection:
+            auth.logout(connection, authorization[7:])
+
+    @app.get("/admin/roles")
+    def roles(_: Annotated[dict, Depends(admin_user)]):
+        with db.connect(settings.database_url) as connection:
+            return auth.list_roles(connection)
+
+    @app.post("/admin/roles", status_code=201)
+    def create_role(request: RoleName, _: Annotated[dict, Depends(admin_user)]):
+        try:
+            with db.connect(settings.database_url) as connection:
+                return auth.create_role(connection, request.name)
+        except (ValueError, UniqueViolation) as error:
+            raise HTTPException(400, "Role name is invalid or already exists") from error
+
+    @app.get("/admin/users", response_model=list[UserOut])
+    def users(_: Annotated[dict, Depends(admin_user)]):
+        with db.connect(settings.database_url) as connection:
+            ids = connection.execute("SELECT id FROM users ORDER BY external_subject").fetchall()
+            return [auth.get_user(connection, row["id"]) for row in ids]
+
+    @app.post("/admin/users", response_model=UserOut, status_code=201)
+    def create_user(request: UserCreate, _: Annotated[dict, Depends(admin_user)]):
+        try:
+            with db.connect(settings.database_url) as connection:
+                return auth.create_user(connection, request.username,
+                                        request.password, request.roles)
+        except (ValueError, UniqueViolation) as error:
+            raise HTTPException(400, "Invalid user, password, or role") from error
+
+    @app.post("/admin/users/{user_id}/roles/{role_name}", response_model=UserOut)
+    def add_user_role(user_id: UUID, role_name: str,
+                      _: Annotated[dict, Depends(admin_user)]):
+        with db.connect(settings.database_url) as connection:
+            if not auth.add_user_role(connection, user_id, role_name):
+                raise HTTPException(404, "User or role not found, or role already assigned")
+            return auth.get_user(connection, user_id)
+
     def event(kind: str, **payload) -> str:
         return f"data: {json.dumps({'type': kind, **payload})}\n\n"
 
     @app.post("/ask")
-    def ask(request: AskRequest):
+    def ask(request: AskRequest, user: Annotated[dict, Depends(current_user)]):
         question = request.question.strip()
         if not question or len(question) > 2000:
             raise HTTPException(400, "Question must be 1 to 2000 characters")
@@ -121,7 +217,7 @@ def create_app(settings: Settings | None = None, *, embedder: Embedder | None = 
                     active_reranker = models["reranker"]
                 allowed_ids = allowed_documents() if allowed_documents else None
                 passages = retrieve(question, settings, active_embedder, active_provider,
-                                    active_reranker, stages, allowed_ids)
+                                    active_reranker, stages, allowed_ids, user_id=user["id"])
                 if not sufficient(passages, settings.minimum_evidence_similarity):
                     yield event("answer", text=NOT_FOUND)
                     yield event("done")
@@ -150,6 +246,7 @@ def create_app(settings: Settings | None = None, *, embedder: Embedder | None = 
 
     @app.post("/upload", response_model=DocumentOut, status_code=202)
     def upload(file: Annotated[UploadFile, File()],
+               _: Annotated[dict, Depends(admin_user)],
                document_date: Annotated[date | None, Form()] = None):
         filename = _safe_filename(file.filename)
         file_type = filename.rsplit(".", 1)[-1].lower()
@@ -162,42 +259,71 @@ def create_app(settings: Settings | None = None, *, embedder: Embedder | None = 
         with db.connect(settings.database_url) as connection:
             document = db.save_upload(connection, settings, filename, file_type,
                                       content, document_date)
-            response = db.get_document(connection, document["id"])
+            response = db.get_document(connection, document["id"], _["id"])
         return response
 
     @app.get("/documents", response_model=list[DocumentOut])
-    def documents():
+    def documents(user: Annotated[dict, Depends(current_user)]):
         with db.connect(settings.database_url) as connection:
-            return db.list_documents(connection)
+            return db.list_documents(connection, user["id"])
 
     @app.get("/documents/{document_id}", response_model=DocumentOut)
-    def document(document_id: UUID):
+    def document(document_id: UUID, user: Annotated[dict, Depends(current_user)]):
         with db.connect(settings.database_url) as connection:
-            result = db.get_document(connection, document_id)
+            result = db.get_document(connection, document_id, user["id"])
         if result is None:
             raise HTTPException(404, "Document not found")
         return result
 
     @app.get("/documents/{document_id}/chunks", response_model=list[ChunkOut])
-    def document_chunks(document_id: UUID):
+    def document_chunks(document_id: UUID, user: Annotated[dict, Depends(current_user)]):
         with db.connect(settings.database_url) as connection:
-            if db.get_document(connection, document_id) is None:
+            if db.get_document(connection, document_id, user["id"]) is None:
                 raise HTTPException(404, "Document not found")
             return connection.execute(
-                """SELECT ordinal, content, page_number, section, locator,
-                          token_count, embedding_model FROM chunks
-                   WHERE document_id = %s ORDER BY ordinal""",
-                (document_id,),
+                f"""SELECT c.ordinal, c.content, c.page_number, c.section, c.locator,
+                          c.token_count, c.embedding_model FROM chunks c
+                   JOIN documents d ON d.id = c.document_id
+                   WHERE c.document_id = %s AND {db.ACCESS_SQL}
+                   ORDER BY c.ordinal""",
+                (document_id, user["id"], user["id"]),
             ).fetchall()
 
     @app.post("/documents/{document_id}/retry", response_model=DocumentOut)
-    def retry(document_id: UUID):
+    def retry(document_id: UUID, user: Annotated[dict, Depends(admin_user)]):
         with db.connect(settings.database_url) as connection:
-            if db.get_document(connection, document_id) is None:
+            if db.get_document(connection, document_id, user["id"]) is None:
                 raise HTTPException(404, "Document not found")
             if not db.retry_document(connection, document_id):
                 raise HTTPException(409, "Only failed documents can be retried")
-            return db.get_document(connection, document_id)
+            return db.get_document(connection, document_id, user["id"])
+
+    @app.get("/documents/{document_id}/grants", response_model=GrantOut)
+    def grants(document_id: UUID, user: Annotated[dict, Depends(admin_user)]):
+        with db.connect(settings.database_url) as connection:
+            if db.get_document(connection, document_id, user["id"]) is None:
+                raise HTTPException(404, "Document not found")
+            return {"roles": auth.list_document_roles(connection, document_id)}
+
+    @app.post("/documents/{document_id}/grants/{role_name}", response_model=GrantOut)
+    def grant(document_id: UUID, role_name: str,
+              user: Annotated[dict, Depends(admin_user)]):
+        with db.connect(settings.database_url) as connection:
+            if db.get_document(connection, document_id, user["id"]) is None:
+                raise HTTPException(404, "Document not found")
+            if not auth.grant_document_role(connection, document_id, role_name):
+                raise HTTPException(404, "Role not found or already granted")
+            return {"roles": auth.list_document_roles(connection, document_id)}
+
+    @app.delete("/documents/{document_id}/grants/{role_name}", response_model=GrantOut)
+    def revoke_grant(document_id: UUID, role_name: str,
+                     user: Annotated[dict, Depends(admin_user)]):
+        with db.connect(settings.database_url) as connection:
+            if db.get_document(connection, document_id, user["id"]) is None:
+                raise HTTPException(404, "Document not found")
+            if not auth.revoke_document_role(connection, document_id, role_name):
+                raise HTTPException(404, "Role grant not found")
+            return {"roles": auth.list_document_roles(connection, document_id)}
 
     return app
 

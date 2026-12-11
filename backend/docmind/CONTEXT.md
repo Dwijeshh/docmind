@@ -3,7 +3,9 @@
 FastAPI ingestion API, document processing, models, and PostgreSQL storage.
 ## Contents
 - `__init__.py`: package marker.
-- `api.py`: upload, document/status/chunk/retry, health, and SSE ask endpoints.
+- `api.py`: authenticated upload, document, grants, admin, health, and SSE ask endpoints.
+- `auth.py`: local password hashes, sessions, users, roles, and grants.
+- `manage.py`: interactive local administrator bootstrap.
 - `config.py`: environment configuration and validation.
 - `parsing.py`: PDF, DOCX, TXT extraction, OCR fallback, and locators.
 - `chunking.py`: section/page-aware token windows.
@@ -14,12 +16,13 @@ FastAPI ingestion API, document processing, models, and PostgreSQL storage.
 - `pipeline.py`: one document indexing job with injectable dependencies.
 - `worker.py`: polling worker entry point.
 - `db.py`: upload persistence, job state, and index writes.
-- `schema.sql`: documents, permissions placeholders, chunks, summaries, and indexes.
+- `schema.sql`: documents, accounts, sessions, grants, chunks, summaries, and indexes.
 ## Key decisions and conventions
-Vectors are fixed at 384 dimensions. Dates keep provenance; DOCX/TXT have no invented page numbers. M2 remains unauthenticated and local-only. Allowed-document IDs are server supplied inside search SQL.
+Vectors are fixed at 384 dimensions. Dates keep provenance; DOCX/TXT have no invented page numbers. M3 sessions authenticate local users; SQL filters every read by role grants. Admins can upload and manage access.
 ## Dependencies
 Uses FastAPI, psycopg, pgvector, PyMuPDF, python-docx, Tesseract, and optional model adapters; tested from `backend/tests/`.
 ## Change log
+- 2026-12-11 | codex/m3-auth-ui | Added local accounts, revocable sessions, role grants, and SQL access checks | auth.py, manage.py, api.py, db.py, retrieval.py, schema.sql
 - 2026-12-01 | m2-retrieval | Added configurable retrieval and grounded SSE answers | api.py, config.py, llm.py, retrieval.py, answering.py
 - 2026-12-01 | main/phase2 | Documented package contents and constraints | CONTEXT.md
 - 2026-11-30 | m1-ingestion | Preserved PDF sections across pages and DOCX table order | parsing.py

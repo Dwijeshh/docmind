@@ -23,8 +23,25 @@ CREATE TABLE IF NOT EXISTS roles (
 
 CREATE TABLE IF NOT EXISTS users (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    external_subject text NOT NULL UNIQUE
+    external_subject text NOT NULL UNIQUE,
+    password_hash text,
+    active boolean NOT NULL DEFAULT true
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash text;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true;
+
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash char(64) PRIMARY KEY,
+    user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at timestamptz NOT NULL,
+    revoked_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions(user_id);
+
+INSERT INTO roles (name) VALUES ('admin'), ('viewer') ON CONFLICT (name) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS user_roles (
     user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
