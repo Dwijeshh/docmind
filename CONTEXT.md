@@ -16,10 +16,12 @@ DocMind source, local runtime configuration, and project documentation.
 - [`samples/CONTEXT.md`](samples/CONTEXT.md): synthetic examples.
 - [`scripts/CONTEXT.md`](scripts/CONTEXT.md): repository checks.
 ## Key decisions and conventions
-M1 and M2 are merged. M3 local accounts, admin upload, document grants, and workspace UI passed CI on codex/m3-auth-ui and await review; M4 evaluation/deployment remains planned. The repository grants no general license; use synthetic data only. Default local generation is Ollama.
+M1–M3 are merged. M4 synthetic evaluation, tuning, and AWS deployment planning are in progress on codex/m4-evaluation-deployment. The repository grants no general license; use synthetic data only. Default local generation is Ollama.
 ## Dependencies
 Compose builds `backend/` and `frontend/`; CI and agent checks use `.github/` and `scripts/`.
 ## Change log
+- 2026-12-31 | codex/m4-evaluation-deployment | Corrected recency scoring scale after first labeled BGE run | README.md, backend/docmind/, backend/tests/, docs/DECISIONS.md
+- 2026-12-31 | codex/m4-evaluation-deployment | Added evaluation harness, 50-question fictional set, and AWS planning guide | README.md, backend/docmind/evaluation.py, backend/tests/test_evaluation.py, samples/evaluation.json, docs/, .github/workflows/ci.yml
 - 2026-12-11 | codex/m3-auth-ui | Marked M3 complete after CI passed 25 tests and container checks | README.md
 - 2026-12-11 | codex/m3-auth-ui | Added M3 auth, permissions, workspace UI, and local demo setup | PRODUCT.md, compose.yaml, README.md, backend/, frontend/, docs/
 - 2026-12-01 | codex/m2-main-smoke | Recorded real-model smoke result and main-merge status | README.md

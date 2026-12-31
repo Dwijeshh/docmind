@@ -16,12 +16,15 @@ FastAPI ingestion API, document processing, models, and PostgreSQL storage.
 - `pipeline.py`: one document indexing job with injectable dependencies.
 - `worker.py`: polling worker entry point.
 - `db.py`: upload persistence, job state, and index writes.
+- `evaluation.py`: synthetic corpus indexing, retrieval comparisons, and human review scoring.
 - `schema.sql`: documents, accounts, sessions, grants, chunks, summaries, and indexes.
 ## Key decisions and conventions
 Vectors are fixed at 384 dimensions. Dates keep provenance; DOCX/TXT have no invented page numbers. M3 sessions authenticate local users; SQL filters every read by role grants. Admins can upload and manage access.
 ## Dependencies
 Uses FastAPI, psycopg, pgvector, PyMuPDF, python-docx, Tesseract, and optional model adapters; tested from `backend/tests/`.
 ## Change log
+- 2026-12-31 | codex/m4-evaluation-deployment | Scaled date boost to retrieval score and separated reranking ablation | retrieval.py, evaluation.py
+- 2026-12-31 | codex/m4-evaluation-deployment | Added labeled retrieval and answer review harness | evaluation.py
 - 2026-12-11 | codex/m3-auth-ui | Corrected API and auth module imports after CI lint | api.py, auth.py, db.py
 - 2026-12-11 | codex/m3-auth-ui | Added local accounts, revocable sessions, role grants, and SQL access checks | auth.py, manage.py, api.py, db.py, retrieval.py, schema.sql
 - 2026-12-01 | m2-retrieval | Added configurable retrieval and grounded SSE answers | api.py, config.py, llm.py, retrieval.py, answering.py

@@ -123,7 +123,7 @@ def recency_boost(passages: list[dict]) -> list[dict]:
         if item["document_date"]:
             age_years = max(0, (newest - item["document_date"]).days / 365.25)
             provenance = 0.5 if item["date_source"] in {"pdf_metadata", "docx_metadata"} else 1
-            updated["score"] += 0.02 * max(0, 1 - age_years / 5) * provenance
+            updated["score"] *= 1 + 0.02 * max(0, 1 - age_years / 5) * provenance
         boosted.append(updated)
     return sorted(boosted, key=lambda item: item["score"], reverse=True)
 
