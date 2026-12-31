@@ -1,12 +1,12 @@
 # DocMind
 
-DocMind is a document question-answering assistant designed for collections of 200 or more PDF, DOCX, and TXT files. It will retrieve passages a user is allowed to see, then answer with document, page, and date citations and highlighted source text. When the evidence is missing, it will say so.
+DocMind is a document question-answering assistant designed for collections of 200 or more PDF, DOCX, and TXT files. It retrieves passages a user is allowed to see, then answers with document, page or section, and date citations and highlighted source text. When the evidence is missing, it says so.
 
 Retrieval-augmented generation (RAG) can fail as collections grow: relevant passages get buried, broad questions need evidence from several documents, newer and older documents may conflict, and a global index can expose another user's material. DocMind makes those failure cases explicit in its retrieval design and evaluation.
 
-> **Status:** M1 ingestion is merged. M2 retrieval and grounded generation passed CI and a real-model smoke test in PR #4; the M2 changes are pending merge to `main`. Authentication, the chat UI, and evaluation remain planned; no evaluation results are claimed yet.
+> **Status:** M1–M3 are merged. M4 evaluation and deployment planning are in progress on `codex/m4-evaluation-deployment`. The evaluation harness has a labeled fictional corpus; retrieval scores and human-reviewed answer scores will be published only after their runs complete.
 
-## Planned features
+## Capabilities and evaluation goals
 
 - Parse PDF, DOCX, and TXT, with OCR fallback for scanned PDF pages.
 - Deduplicate by content hash; retain page, section, document date, and type metadata.
@@ -79,7 +79,8 @@ sequenceDiagram
 
 ```mermaid
 erDiagram
-    USERS ||--o{ DOCUMENT_PERMISSIONS : has
+    USERS ||--o{ USER_ROLES : assigned
+    ROLES ||--o{ USER_ROLES : includes
     ROLES ||--o{ DOCUMENT_PERMISSIONS : grants
     DOCUMENTS ||--o{ DOCUMENT_PERMISSIONS : controls
     DOCUMENTS ||--o{ CHUNKS : contains
@@ -102,7 +103,10 @@ erDiagram
     DOCUMENT_PERMISSIONS {
         uuid document_id FK
         uuid role_id FK
+    }
+    USER_ROLES {
         uuid user_id FK
+        uuid role_id FK
     }
     CHUNKS {
         uuid id PK
@@ -121,11 +125,11 @@ erDiagram
     }
 ```
 
-The permission schema is provisional. The implementation will choose a clear user/role grant model and test that the SQL search itself limits document IDs.
+Users hold roles through `user_roles`; document permissions grant roles access to documents. The SQL search itself limits document IDs before ranking.
 
 ## Tech stack
 
-| Area | Planned technology | Purpose |
+| Area | Technology | Purpose |
 | --- | --- | --- |
 | Frontend | Next.js, TypeScript | Chat, document list, source panel |
 | API and worker | Python, FastAPI | Uploads, questions, background ingestion, evaluation |
@@ -165,7 +169,7 @@ M2's evidence gate accepts a result only when at least one selected passage has 
 
 ## Evaluation
 
-The planned harness will use at least 50 labeled questions, split into `SPECIFIC` and `BROAD`, with expected source document and page or locator. It will report Recall@k, mean reciprocal rank (MRR), answer correctness, and faithfulness for each retrieval configuration. Answer metrics require an explicit scoring rubric and a reviewable judge or human assessment method.
+The [M4 evaluation protocol](docs/EVALUATION.md) uses 50 labeled questions, split into `SPECIFIC` and `BROAD`, with expected source document and section locator. The harness reports Recall@k and mean reciprocal rank (MRR@k) for each retrieval configuration. Answer correctness and faithfulness require complete evidence-backed human judgments. The fixed set contains ten fictional documents and is a diagnostic benchmark, not evidence of performance on 200+ documents.
 
 | Configuration | Question set | Recall@k | MRR | Answer correctness | Faithfulness |
 | --- | --- | --- | --- | --- | --- |
@@ -175,6 +179,8 @@ The planned harness will use at least 50 labeled questions, split into `SPECIFIC
 | Full pipeline | BROAD | TBD | TBD | TBD | TBD |
 
 No numbers will be published until the harness runs on labeled data.
+
+The [AWS deployment guide](docs/AWS_DEPLOYMENT.md) maps the local stack to a possible cloud architecture and identifies identity, migration, backup, model sizing, and cost work required before a rollout. It does not provision resources.
 
 ## Project structure
 

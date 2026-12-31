@@ -2,6 +2,19 @@
 
 Record new decisions with the date, reason, alternatives, and consequences. Revisit entries when implementation or evaluation evidence changes.
 
+## 2026-12-31 — M4 fixed synthetic retrieval set
+
+- **Decision:** Use ten fictional dated policy documents with authored summaries and 50 passage-labeled questions. Compare cumulative retrieval stages against a vector baseline; score Recall@k and MRR@k by question type.
+- **Reason:** Fixed text, summaries, and locators make stage changes reviewable without summary-generation variance or paid model calls.
+- **Alternative:** A larger automatically generated corpus could exercise scale but would need separate relevance labeling.
+- **Consequence:** Results describe this small diagnostic set only. Query expansion and answer generation require an explicit local Ollama run; correctness and faithfulness require documented human judgments.
+
+## 2026-12-31 — AWS as a guide, not a deployment
+
+- **Decision:** Document an ECS/RDS/EFS/Ollama mapping and release checks without provisioning resources.
+- **Reason:** The owner has not approved paid cloud resources; the local account and storage design need production review.
+- **Consequence:** Costs are described as inputs to a region-specific estimate. A real deployment remains a separate decision.
+
 ## 2026-12-11 — M3 local accounts and admin-only ingestion
 
 - **Decision:** Use local username/password accounts for the demo. Bootstrap an administrator interactively, store salted scrypt password hashes, and use revocable eight-hour database sessions. The browser holds its token in an HttpOnly same-origin cookie.

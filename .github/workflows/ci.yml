@@ -82,6 +82,7 @@ jobs:
 
   container-smoke:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - run: cp .env.example .env
@@ -91,6 +92,20 @@ jobs:
         run: |
           curl --fail --retry 30 --retry-delay 5 --retry-all-errors http://localhost:8000/health
           curl --fail --retry 20 --retry-delay 3 --retry-all-errors http://localhost:3000/
+      - name: Measure M4 retrieval on local models
+        if: github.event_name == 'pull_request' && github.head_ref == 'codex/m4-evaluation-deployment'
+        run: |
+          docker compose cp samples/evaluation.json api:/tmp/evaluation.json
+          docker compose exec -T api python -m docmind.evaluation prepare --dataset /tmp/evaluation.json --output /tmp/m4-prepare.json
+          docker compose exec -T api python -m docmind.evaluation run --dataset /tmp/evaluation.json --output /tmp/m4-report.json
+          mkdir -p data
+          docker compose cp api:/tmp/m4-report.json data/m4-report.json
+      - name: Upload M4 retrieval report
+        if: github.event_name == 'pull_request' && github.head_ref == 'codex/m4-evaluation-deployment'
+        uses: actions/upload-artifact@v4
+        with:
+          name: m4-retrieval-report
+          path: data/m4-report.json
       - name: Show container logs on failure
         if: failure()
         run: docker compose logs --tail=100
