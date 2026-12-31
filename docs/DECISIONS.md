@@ -2,6 +2,12 @@
 
 Record new decisions with the date, reason, alternatives, and consequences. Revisit entries when implementation or evaluation evidence changes.
 
+## 2026-12-31 — Disable reranking in local demo defaults
+
+- **Decision:** Default `RERANKING_ENABLED` to false while retaining the switch and cross-encoder implementation.
+- **Reason:** In the corrected 50-question BGE run, reranking reduced Recall@6 from 0.990 to 0.970 and MRR@6 from 0.885 to 0.835; it also adds a model load and inference pass.
+- **Consequence:** The default local path uses the other retrieval stages and remains cheaper to run. Revisit the switch on a larger, held-out corpus; these small-set scores are not a production recommendation. [Measured results](EVALUATION_RESULTS.md).
+
 ## 2026-12-31 — Bound recency to retrieval score
 
 - **Decision:** Change the date adjustment from an absolute 0.02 addition to a maximum 2% multiplier of the fused retrieval score.

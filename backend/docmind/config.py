@@ -63,7 +63,7 @@ class Settings:
             hybrid_search_enabled=_enabled("HYBRID_SEARCH_ENABLED"),
             diversity_enabled=_enabled("DIVERSITY_ENABLED"),
             recency_boost_enabled=_enabled("RECENCY_BOOST_ENABLED"),
-            reranking_enabled=_enabled("RERANKING_ENABLED"),
+            reranking_enabled=_enabled("RERANKING_ENABLED", False),
             minimum_evidence_similarity=float(os.getenv("MIN_EVIDENCE_SIMILARITY", "0.45")),
             reranker_model=os.getenv("RERANKER_MODEL", "cross-encoder/ms-marco-MiniLM-L6-v2"),
         )

@@ -144,6 +144,13 @@ def test_recency_boost_cannot_overwhelm_stronger_retrieval_score():
     assert ranked[0]["document_date"] == date(2024, 1, 1)
 
 
+def test_local_default_skips_cross_encoder_after_evaluation(monkeypatch):
+    monkeypatch.delenv("RERANKING_ENABLED", raising=False)
+    assert not Settings.from_env().reranking_enabled
+    monkeypatch.setenv("RERANKING_ENABLED", "true")
+    assert Settings.from_env().reranking_enabled
+
+
 def test_sql_filter_is_inside_summary_and_chunk_search(seeded):
     settings, records = seeded
     vector = db.vector_literal([1.0] + [0.0] * 383, 384)
