@@ -16,10 +16,11 @@ DocMind source, local runtime configuration, and project documentation.
 - [`samples/CONTEXT.md`](samples/CONTEXT.md): synthetic examples.
 - [`scripts/CONTEXT.md`](scripts/CONTEXT.md): repository checks.
 ## Key decisions and conventions
-M1–M3 are merged. M4 synthetic evaluation, tuning, and AWS deployment planning are in progress on codex/m4-evaluation-deployment. The repository grants no general license; use synthetic data only. Default local generation is Ollama.
+M1–M4 are merged. M4's synthetic evaluation harness, measured retrieval run, local tuning, and AWS planning guide passed CI. Human answer review and 200+ document validation remain future measurements. The repository grants no general license; use synthetic data only. Default local generation is Ollama.
 ## Dependencies
 Compose builds `backend/` and `frontend/`; CI and agent checks use `.github/` and `scripts/`.
 ## Change log
+- 2026-12-31 | codex/m4-roadmap-finalize | Marked M4 complete after CI passed 31 tests and the real-model retrieval run | README.md
 - 2026-12-31 | codex/m4-evaluation-deployment | Published measured BGE retrieval scores and tuned local reranker default | README.md, .env.example, backend/docmind/config.py, backend/tests/test_retrieval.py, docs/EVALUATION_RESULTS.md
 - 2026-12-31 | codex/m4-evaluation-deployment | Corrected recency scoring scale after first labeled BGE run | README.md, backend/docmind/, backend/tests/, docs/DECISIONS.md
 - 2026-12-31 | codex/m4-evaluation-deployment | Added evaluation harness, 50-question fictional set, and AWS planning guide | README.md, backend/docmind/evaluation.py, backend/tests/test_evaluation.py, samples/evaluation.json, docs/, .github/workflows/ci.yml
