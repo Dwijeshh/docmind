@@ -7,8 +7,14 @@ import pytest
 
 from docmind import db
 from docmind.config import Settings
-from docmind.evaluation import (case_metrics, corpus_ids, load_dataset, prepare,
-                                score_reviews, summarize_cases)
+from docmind.evaluation import (
+    case_metrics,
+    corpus_ids,
+    load_dataset,
+    prepare,
+    score_reviews,
+    summarize_cases,
+)
 
 DATASET = Path(__file__).resolve().parents[2] / "samples" / "evaluation.json"
 
