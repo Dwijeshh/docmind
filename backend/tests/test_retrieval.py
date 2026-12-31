@@ -134,6 +134,16 @@ def test_recency_boost_respects_unknown_and_metadata_dates():
     assert rows[0]["score"] == 0.5
 
 
+def test_recency_boost_cannot_overwhelm_stronger_retrieval_score():
+    rows = [{"score": 0.01, "document_id": uuid4(),
+             "document_date": date(2025, 1, 1), "date_source": "upload"},
+            {"score": 0.018, "document_id": uuid4(),
+             "document_date": date(2024, 1, 1), "date_source": "upload"}]
+    ranked = recency_boost(rows)
+    assert ranked[0]["score"] > ranked[1]["score"]
+    assert ranked[0]["document_date"] == date(2024, 1, 1)
+
+
 def test_sql_filter_is_inside_summary_and_chunk_search(seeded):
     settings, records = seeded
     vector = db.vector_literal([1.0] + [0.0] * 383, 384)

@@ -2,6 +2,12 @@
 
 Record new decisions with the date, reason, alternatives, and consequences. Revisit entries when implementation or evaluation evidence changes.
 
+## 2026-12-31 — Bound recency to retrieval score
+
+- **Decision:** Change the date adjustment from an absolute 0.02 addition to a maximum 2% multiplier of the fused retrieval score.
+- **Reason:** On the first ten-document, 50-question BGE run, the absolute boost reduced Recall@6 from 0.99 without recency to 0.52 with recency. RRF scores were small enough that date dominated relevance.
+- **Consequence:** Re-run the benchmark and compare a reranking configuration without recency. This is a correction to the scoring scale, not a claim that 2% is optimal on larger collections. [Initial CI report](https://github.com/Dwijeshh/docmind/actions/runs/53000971956).
+
 ## 2026-12-31 — M4 fixed synthetic retrieval set
 
 - **Decision:** Use ten fictional dated policy documents with authored summaries and 50 passage-labeled questions. Compare cumulative retrieval stages against a vector baseline; score Recall@k and MRR@k by question type.

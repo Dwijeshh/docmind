@@ -11,6 +11,7 @@ Distinguish implemented behavior from planned stages; keep evaluation results TB
 ## Dependencies
 README links both documents; agents read them before design changes.
 ## Change log
+- 2026-12-31 | codex/m4-evaluation-deployment | Recorded measured recency scale correction | DECISIONS.md
 - 2026-12-31 | codex/m4-evaluation-deployment | Documented evaluation protocol and unprovisioned AWS plan | EVALUATION.md, AWS_DEPLOYMENT.md, ARCHITECTURE.md, DECISIONS.md
 - 2026-12-11 | codex/m3-auth-ui | Recorded local account and query-permission design | ARCHITECTURE.md, DECISIONS.md
 - 2026-12-01 | m2-retrieval | Recorded M2 ranking and citation-stream tradeoffs | ARCHITECTURE.md, DECISIONS.md

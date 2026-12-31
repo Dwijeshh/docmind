@@ -14,6 +14,7 @@ Integration tests use `TEST_DATABASE_URL`; model doubles avoid downloads and pai
 ## Dependencies
 Imports `docmind/`; CI provides PostgreSQL with pgvector and Tesseract.
 ## Change log
+- 2026-12-31 | codex/m4-evaluation-deployment | Added regression for relevance surviving date boost | test_retrieval.py
 - 2026-12-31 | codex/m4-evaluation-deployment | Corrected evaluation test imports after CI lint | test_evaluation.py
 - 2026-12-31 | codex/m4-evaluation-deployment | Added evaluation metric and corpus tests | test_evaluation.py
 - 2026-12-11 | codex/m3-auth-ui | Added auth and permission integration tests; authenticated existing API tests | test_auth.py, test_ingestion.py, test_retrieval.py

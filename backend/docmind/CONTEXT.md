@@ -23,6 +23,7 @@ Vectors are fixed at 384 dimensions. Dates keep provenance; DOCX/TXT have no inv
 ## Dependencies
 Uses FastAPI, psycopg, pgvector, PyMuPDF, python-docx, Tesseract, and optional model adapters; tested from `backend/tests/`.
 ## Change log
+- 2026-12-31 | codex/m4-evaluation-deployment | Scaled date boost to retrieval score and separated reranking ablation | retrieval.py, evaluation.py
 - 2026-12-31 | codex/m4-evaluation-deployment | Added labeled retrieval and answer review harness | evaluation.py
 - 2026-12-11 | codex/m3-auth-ui | Corrected API and auth module imports after CI lint | api.py, auth.py, db.py
 - 2026-12-11 | codex/m3-auth-ui | Added local accounts, revocable sessions, role grants, and SQL access checks | auth.py, manage.py, api.py, db.py, retrieval.py, schema.sql

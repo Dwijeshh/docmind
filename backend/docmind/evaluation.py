@@ -119,6 +119,7 @@ def configurations(include_expansion: bool) -> dict[str, Stages]:
         "hybrid": Stages(False, True, True, False, False, False),
         "diversity": Stages(False, True, True, True, False, False),
         "recency": Stages(False, True, True, True, True, False),
+        "reranking_no_recency": Stages(False, True, True, True, False, True),
         "reranking": Stages(False, True, True, True, True, True),
     }
     if include_expansion:
