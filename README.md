@@ -4,7 +4,7 @@ DocMind is a document question-answering assistant designed for collections of 2
 
 Retrieval-augmented generation (RAG) can fail as collections grow: relevant passages get buried, broad questions need evidence from several documents, newer and older documents may conflict, and a global index can expose another user's material. DocMind makes those failure cases explicit in its retrieval design and evaluation.
 
-> **Status:** M1–M3 are merged. M4 evaluation and deployment planning are in progress on `codex/m4-evaluation-deployment`. The evaluation harness has a labeled fictional corpus; retrieval scores and human-reviewed answer scores will be published only after their runs complete.
+> **Status:** M1–M3 are merged. M4 evaluation and deployment planning are in progress on `codex/m4-evaluation-deployment`. A 50-question fictional retrieval run has measured results; human-reviewed answer scores remain TBD.
 
 ## Capabilities and evaluation goals
 
@@ -171,14 +171,14 @@ M2's evidence gate accepts a result only when at least one selected passage has 
 
 The [M4 evaluation protocol](docs/EVALUATION.md) uses 50 labeled questions, split into `SPECIFIC` and `BROAD`, with expected source document and section locator. The harness reports Recall@k and mean reciprocal rank (MRR@k) for each retrieval configuration. Answer correctness and faithfulness require complete evidence-backed human judgments. The fixed set contains ten fictional documents and is a diagnostic benchmark, not evidence of performance on 200+ documents.
 
-| Configuration | Question set | Recall@k | MRR | Answer correctness | Faithfulness |
+| Configuration | Question set | Recall@6 | MRR@6 | Answer correctness | Faithfulness |
 | --- | --- | --- | --- | --- | --- |
-| Baseline vector search | SPECIFIC | TBD | TBD | TBD | TBD |
-| Baseline vector search | BROAD | TBD | TBD | TBD | TBD |
-| Full pipeline | SPECIFIC | TBD | TBD | TBD | TBD |
-| Full pipeline | BROAD | TBD | TBD | TBD | TBD |
+| Baseline vector search | SPECIFIC | 1.000 | 0.853 | TBD | TBD |
+| Baseline vector search | BROAD | 0.975 | 0.933 | TBD | TBD |
+| Reranking, no query expansion | SPECIFIC | 1.000 | 0.803 | TBD | TBD |
+| Reranking, no query expansion | BROAD | 0.925 | 0.883 | TBD | TBD |
 
-No numbers will be published until the harness runs on labeled data.
+The [measured report and limitations](docs/EVALUATION_RESULTS.md) cover ten documents, local BGE embeddings, and no query expansion or answer review. The date bonus was scaled to the retrieval score after the first run showed that its absolute value overwhelmed RRF ranks. Reranking is disabled by default for the local demo because it lowered both retrieval metrics on this corpus.
 
 The [AWS deployment guide](docs/AWS_DEPLOYMENT.md) maps the local stack to a possible cloud architecture and identifies identity, migration, backup, model sizing, and cost work required before a rollout. It does not provision resources.
 

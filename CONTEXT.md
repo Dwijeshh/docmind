@@ -20,6 +20,7 @@ M1–M3 are merged. M4 synthetic evaluation, tuning, and AWS deployment planning
 ## Dependencies
 Compose builds `backend/` and `frontend/`; CI and agent checks use `.github/` and `scripts/`.
 ## Change log
+- 2026-12-31 | codex/m4-evaluation-deployment | Published measured BGE retrieval scores and tuned local reranker default | README.md, .env.example, backend/docmind/config.py, backend/tests/test_retrieval.py, docs/EVALUATION_RESULTS.md
 - 2026-12-31 | codex/m4-evaluation-deployment | Corrected recency scoring scale after first labeled BGE run | README.md, backend/docmind/, backend/tests/, docs/DECISIONS.md
 - 2026-12-31 | codex/m4-evaluation-deployment | Added evaluation harness, 50-question fictional set, and AWS planning guide | README.md, backend/docmind/evaluation.py, backend/tests/test_evaluation.py, samples/evaluation.json, docs/, .github/workflows/ci.yml
 - 2026-12-11 | codex/m3-auth-ui | Marked M3 complete after CI passed 25 tests and container checks | README.md

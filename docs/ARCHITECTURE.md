@@ -58,6 +58,8 @@ Use a synthetic, versioned evaluation set of at least 50 questions across `SPECI
 
 M4 implements a fixed ten-document, 50-question diagnostic set with section-level labels and authored summaries. The harness indexes it with the configured embedding model and compares cumulative retrieval switches; a branch-scoped CI step saves the real-model report. Optional local Ollama expansion and answer generation are separate from the default retrieval run. Human review notes are required before correctness or faithfulness scores can be reported. See [evaluation protocol](EVALUATION.md). The ten-document scores cannot establish behavior at the 200+ document target.
 
+The first measured run showed that an absolute date bonus overwhelmed RRF scores, so M4 bounds it to 2% of the fused score. The corrected run found a smaller retrieval regression from cross-encoder reranking, so the local demo now defaults that stage off. See [measured retrieval results](EVALUATION_RESULTS.md). Both stage switches remain available for broader evaluation.
+
 Docker Compose will run API, worker, pgvector-backed PostgreSQL, and frontend locally. CI will lint and test code when it exists. The AWS guide should map those same boundaries to deployable services and explain secret storage, backups, migrations, OCR dependencies, and cost before any deployment. Cloud resources and paid API use require a separate decision.
 
 The M4 [AWS deployment guide](AWS_DEPLOYMENT.md) maps the current file-based upload design to a shared filesystem and keeps Ollama as a private model service. It calls for a migration job, identity review, measured model sizing, backups, restore tests, and a cost estimate before any rollout.
