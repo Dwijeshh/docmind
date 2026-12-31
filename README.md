@@ -4,7 +4,7 @@ DocMind is a document question-answering assistant designed for collections of 2
 
 Retrieval-augmented generation (RAG) can fail as collections grow: relevant passages get buried, broad questions need evidence from several documents, newer and older documents may conflict, and a global index can expose another user's material. DocMind makes those failure cases explicit in its retrieval design and evaluation.
 
-> **Status:** M1–M3 are merged. M4 evaluation and deployment planning are in progress on `codex/m4-evaluation-deployment`. A 50-question fictional retrieval run has measured results; human-reviewed answer scores remain TBD.
+> **Status:** M1–M4 are merged. The M4 harness, measured retrieval comparison, local tuning, and AWS planning guide are complete. Human-reviewed answer scores and large-corpus validation remain future measurements.
 
 ## Capabilities and evaluation goals
 
@@ -200,7 +200,7 @@ docmind/
 - [x] **M1:** Ingestion, summaries, embeddings, pgvector, Docker Compose; independently runnable with tests.
 - [x] **M2:** Configurable retrieval and grounded generation with citations; independently runnable with tests.
 - [x] **M3:** Chat UI, auth, and query-level permissions; independently runnable with tests.
-- [ ] **M4:** Evaluation harness, tuning, and AWS deployment guide; independently runnable with tests.
+- [x] **M4:** Evaluation harness, tuning, and AWS deployment guide; independently runnable with tests.
 
 Each milestone will use one branch and one pull request, update these checkboxes when complete, and record what was built, tested, and traded off.
 
@@ -215,6 +215,10 @@ GitHub Actions passed 23 backend tests, Ruff, the Python context check, frontend
 ### M3 verification and tradeoffs
 
 GitHub Actions passed Ruff, 25 backend tests, the Python context check, frontend typecheck/build, Compose validation, and an API/frontend container smoke check. The new tests cover login/logout, expired sessions, admin-only uploads, overlapping document grants, private document reads, SQL-filtered summary/chunk search, and source events. The local UI uses an HttpOnly cookie and a same-origin proxy; the backend stores only session token hashes. Accounts are for a local demo and do not yet support password reset or external identity providers. The container smoke check verifies service startup and health; it does not exercise a full browser session or real model inference under M3 permissions.
+
+### M4 verification and tradeoffs
+
+The final M4 [CI run](https://github.com/Dwijeshh/docmind/actions/runs/53006471664) passed Ruff, 31 backend tests, the context check, frontend typecheck/build, Compose validation, container health, and a real BGE/cross-encoder retrieval evaluation. The [measured report](docs/EVALUATION_RESULTS.md) records 50 fictional questions and stage comparisons. An absolute date bonus overwhelmed RRF scores, so it was changed to a bounded percentage; reranking is optional and off by default after lowering scores on this small corpus. The [AWS guide](docs/AWS_DEPLOYMENT.md) describes a possible deployment without provisioning resources. Query expansion, human-reviewed answer correctness and faithfulness, latency, and 200+ document behavior remain unmeasured.
 
 ## Getting started
 
